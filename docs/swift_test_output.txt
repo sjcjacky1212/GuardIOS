@@ -1,0 +1,323 @@
+Building for debugging...
+[Constructing description]
+[Planning deferred tasks]
+[33 / 54] GuardCore_GuardCoreTests
+[43 / 64] GuardCore
+[61 / 77] GuardCoreTests-product
+[65 / 77] GuardCoreTests-product
+C:\Users\sjc\AppData\Local\Programs\Swift\Platforms\6.4.3\Windows.platform\Developer\SDKs\Windows.sdk\usr\lib\swift\windows\WinSDK.swiftmodule\x86_64-unknown-windows-msvc.swiftmodule:1:1: warning: reference to type 'wchar_t' broken by a context change; 'wchar_t' was expected to be in '_Builtin_stddef', but now a candidate is found only in 'SwiftShims'
+1 | _Builtin_stddef.wchar_t
+  | |- warning: reference to type 'wchar_t' broken by a context change; 'wchar_t' was expected to be in '_Builtin_stddef', but now a candidate is found only in 'SwiftShims'
+  | |- note: the type was expected to be found in module '_Builtin_stddef' at 'C:\Users\sjc\AppData\Local\Programs\Swift\Toolchains\6.4.3+Asserts\usr\lib\swift\clang\include\module.modulemap'
+  | |- note: the type was actually found in module 'SwiftShims' at 'C:\Users\sjc\AppData\Local\Programs\Swift\Platforms\6.4.3\Windows.platform\Developer\SDKs\Windows.sdk\usr\lib\swift\shims\module.modulemap'
+  | `- note: declarations in the clang module '_Builtin_stddef' may be hidden by clang preprocessor macros
+<unknown>:0: note: attempting to recover from the previous modularization issue
+
+[65 / 77] GuardCore
+C:\Users\sjc\AppData\Local\Programs\Swift\Platforms\6.4.3\Windows.platform\Developer\SDKs\Windows.sdk\usr\lib\swift\windows\WinSDK.swiftmodule\x86_64-unknown-windows-msvc.swiftmodule:1:1: warning: reference to type 'wchar_t' broken by a context change; 'wchar_t' was expected to be in '_Builtin_stddef', but now a candidate is found only in 'SwiftShims'
+1 | _Builtin_stddef.wchar_t
+  | |- warning: reference to type 'wchar_t' broken by a context change; 'wchar_t' was expected to be in '_Builtin_stddef', but now a candidate is found only in 'SwiftShims'
+  | |- note: the type was expected to be found in module '_Builtin_stddef' at 'C:\Users\sjc\AppData\Local\Programs\Swift\Toolchains\6.4.3+Asserts\usr\lib\swift\clang\include\module.modulemap'
+  | |- note: the type was actually found in module 'SwiftShims' at 'C:\Users\sjc\AppData\Local\Programs\Swift\Platforms\6.4.3\Windows.platform\Developer\SDKs\Windows.sdk\usr\lib\swift\shims\module.modulemap'
+  | `- note: declarations in the clang module '_Builtin_stddef' may be hidden by clang preprocessor macros
+<unknown>:0: note: attempting to recover from the previous modularization issue
+
+C:\Users\sjc\AppData\Local\Programs\Swift\Platforms\6.4.3\Windows.platform\Developer\SDKs\Windows.sdk\usr\lib\swift\windows\WinSDK.swiftmodule\x86_64-unknown-windows-msvc.swiftmodule:1:1: warning: reference to type 'wchar_t' broken by a context change; 'wchar_t' was expected to be in '_Builtin_stddef', but now a candidate is found only in 'SwiftShims'
+1 | _Builtin_stddef.wchar_t
+  | |- warning: reference to type 'wchar_t' broken by a context change; 'wchar_t' was expected to be in '_Builtin_stddef', but now a candidate is found only in 'SwiftShims'
+  | |- note: the type was expected to be found in module '_Builtin_stddef' at 'C:\Users\sjc\AppData\Local\Programs\Swift\Toolchains\6.4.3+Asserts\usr\lib\swift\clang\include\module.modulemap'
+  | |- note: the type was actually found in module 'SwiftShims' at 'C:\Users\sjc\AppData\Local\Programs\Swift\Platforms\6.4.3\Windows.platform\Developer\SDKs\Windows.sdk\usr\lib\swift\shims\module.modulemap'
+  | `- note: declarations in the clang module '_Builtin_stddef' may be hidden by clang preprocessor macros
+<unknown>:0: note: attempting to recover from the previous modularization issue
+
+[65 / 77] GuardCoreTests-product
+C:\Users\sjc\AppData\Local\Programs\Swift\Platforms\6.4.3\Windows.platform\Developer\SDKs\Windows.sdk\usr\lib\swift\windows\WinSDK.swiftmodule\x86_64-unknown-windows-msvc.swiftmodule:1:1: warning: reference to type 'wchar_t' broken by a context change; 'wchar_t' was expected to be in '_Builtin_stddef', but now a candidate is found only in 'SwiftShims'
+1 | _Builtin_stddef.wchar_t
+  | |- warning: reference to type 'wchar_t' broken by a context change; 'wchar_t' was expected to be in '_Builtin_stddef', but now a candidate is found only in 'SwiftShims'
+  | |- note: the type was expected to be found in module '_Builtin_stddef' at 'C:\Users\sjc\AppData\Local\Programs\Swift\Toolchains\6.4.3+Asserts\usr\lib\swift\clang\include\module.modulemap'
+  | |- note: the type was actually found in module 'SwiftShims' at 'C:\Users\sjc\AppData\Local\Programs\Swift\Platforms\6.4.3\Windows.platform\Developer\SDKs\Windows.sdk\usr\lib\swift\shims\module.modulemap'
+  | `- note: declarations in the clang module '_Builtin_stddef' may be hidden by clang preprocessor macros
+<unknown>:0: note: attempting to recover from the previous modularization issue
+
+C:\Users\sjc\AppData\Local\Programs\Swift\Platforms\6.4.3\Windows.platform\Developer\SDKs\Windows.sdk\usr\lib\swift\windows\WinSDK.swiftmodule\x86_64-unknown-windows-msvc.swiftmodule:1:1: warning: reference to type 'wchar_t' broken by a context change; 'wchar_t' was expected to be in '_Builtin_stddef', but now a candidate is found only in 'SwiftShims'
+1 | _Builtin_stddef.wchar_t
+  | |- warning: reference to type 'wchar_t' broken by a context change; 'wchar_t' was expected to be in '_Builtin_stddef', but now a candidate is found only in 'SwiftShims'
+  | |- note: the type was expected to be found in module '_Builtin_stddef' at 'C:\Users\sjc\AppData\Local\Programs\Swift\Toolchains\6.4.3+Asserts\usr\lib\swift\clang\include\module.modulemap'
+  | |- note: the type was actually found in module 'SwiftShims' at 'C:\Users\sjc\AppData\Local\Programs\Swift\Platforms\6.4.3\Windows.platform\Developer\SDKs\Windows.sdk\usr\lib\swift\shims\module.modulemap'
+  | `- note: declarations in the clang module '_Builtin_stddef' may be hidden by clang preprocessor macros
+<unknown>:0: note: attempting to recover from the previous modularization issue
+
+[65 / 77] GuardCore
+C:\Users\sjc\AppData\Local\Programs\Swift\Platforms\6.4.3\Windows.platform\Developer\SDKs\Windows.sdk\usr\lib\swift\windows\WinSDK.swiftmodule\x86_64-unknown-windows-msvc.swiftmodule:1:1: warning: reference to type 'wchar_t' broken by a context change; 'wchar_t' was expected to be in '_Builtin_stddef', but now a candidate is found only in 'SwiftShims'
+1 | _Builtin_stddef.wchar_t
+  | |- warning: reference to type 'wchar_t' broken by a context change; 'wchar_t' was expected to be in '_Builtin_stddef', but now a candidate is found only in 'SwiftShims'
+  | |- note: the type was expected to be found in module '_Builtin_stddef' at 'C:\Users\sjc\AppData\Local\Programs\Swift\Toolchains\6.4.3+Asserts\usr\lib\swift\clang\include\module.modulemap'
+  | |- note: the type was actually found in module 'SwiftShims' at 'C:\Users\sjc\AppData\Local\Programs\Swift\Platforms\6.4.3\Windows.platform\Developer\SDKs\Windows.sdk\usr\lib\swift\shims\module.modulemap'
+  | `- note: declarations in the clang module '_Builtin_stddef' may be hidden by clang preprocessor macros
+<unknown>:0: note: attempting to recover from the previous modularization issue
+
+C:\Users\sjc\AppData\Local\Programs\Swift\Platforms\6.4.3\Windows.platform\Developer\SDKs\Windows.sdk\usr\lib\swift\windows\WinSDK.swiftmodule\x86_64-unknown-windows-msvc.swiftmodule:1:1: warning: reference to type 'wchar_t' broken by a context change; 'wchar_t' was expected to be in '_Builtin_stddef', but now a candidate is found only in 'SwiftShims'
+1 | _Builtin_stddef.wchar_t
+  | |- warning: reference to type 'wchar_t' broken by a context change; 'wchar_t' was expected to be in '_Builtin_stddef', but now a candidate is found only in 'SwiftShims'
+  | |- note: the type was expected to be found in module '_Builtin_stddef' at 'C:\Users\sjc\AppData\Local\Programs\Swift\Toolchains\6.4.3+Asserts\usr\lib\swift\clang\include\module.modulemap'
+  | |- note: the type was actually found in module 'SwiftShims' at 'C:\Users\sjc\AppData\Local\Programs\Swift\Platforms\6.4.3\Windows.platform\Developer\SDKs\Windows.sdk\usr\lib\swift\shims\module.modulemap'
+  | `- note: declarations in the clang module '_Builtin_stddef' may be hidden by clang preprocessor macros
+<unknown>:0: note: attempting to recover from the previous modularization issue
+
+C:\Users\sjc\AppData\Local\Programs\Swift\Platforms\6.4.3\Windows.platform\Developer\SDKs\Windows.sdk\usr\lib\swift\windows\WinSDK.swiftmodule\x86_64-unknown-windows-msvc.swiftmodule:1:1: warning: reference to type 'wchar_t' broken by a context change; 'wchar_t' was expected to be in '_Builtin_stddef', but now a candidate is found only in 'SwiftShims'
+1 | _Builtin_stddef.wchar_t
+  | |- warning: reference to type 'wchar_t' broken by a context change; 'wchar_t' was expected to be in '_Builtin_stddef', but now a candidate is found only in 'SwiftShims'
+  | |- note: the type was expected to be found in module '_Builtin_stddef' at 'C:\Users\sjc\AppData\Local\Programs\Swift\Toolchains\6.4.3+Asserts\usr\lib\swift\clang\include\module.modulemap'
+  | |- note: the type was actually found in module 'SwiftShims' at 'C:\Users\sjc\AppData\Local\Programs\Swift\Platforms\6.4.3\Windows.platform\Developer\SDKs\Windows.sdk\usr\lib\swift\shims\module.modulemap'
+  | `- note: declarations in the clang module '_Builtin_stddef' may be hidden by clang preprocessor macros
+<unknown>:0: note: attempting to recover from the previous modularization issue
+
+[65 / 77] GuardCoreTests-product
+C:\Users\sjc\AppData\Local\Programs\Swift\Platforms\6.4.3\Windows.platform\Developer\SDKs\Windows.sdk\usr\lib\swift\windows\WinSDK.swiftmodule\x86_64-unknown-windows-msvc.swiftmodule:1:1: warning: reference to type 'wchar_t' broken by a context change; 'wchar_t' was expected to be in '_Builtin_stddef', but now a candidate is found only in 'SwiftShims'
+1 | _Builtin_stddef.wchar_t
+  | |- warning: reference to type 'wchar_t' broken by a context change; 'wchar_t' was expected to be in '_Builtin_stddef', but now a candidate is found only in 'SwiftShims'
+  | |- note: the type was expected to be found in module '_Builtin_stddef' at 'C:\Users\sjc\AppData\Local\Programs\Swift\Toolchains\6.4.3+Asserts\usr\lib\swift\clang\include\module.modulemap'
+  | |- note: the type was actually found in module 'SwiftShims' at 'C:\Users\sjc\AppData\Local\Programs\Swift\Platforms\6.4.3\Windows.platform\Developer\SDKs\Windows.sdk\usr\lib\swift\shims\module.modulemap'
+  | `- note: declarations in the clang module '_Builtin_stddef' may be hidden by clang preprocessor macros
+<unknown>:0: note: attempting to recover from the previous modularization issue
+
+C:\Users\sjc\AppData\Local\Programs\Swift\Platforms\6.4.3\Windows.platform\Developer\SDKs\Windows.sdk\usr\lib\swift\windows\WinSDK.swiftmodule\x86_64-unknown-windows-msvc.swiftmodule:1:1: warning: reference to type 'wchar_t' broken by a context change; 'wchar_t' was expected to be in '_Builtin_stddef', but now a candidate is found only in 'SwiftShims'
+1 | _Builtin_stddef.wchar_t
+  | |- warning: reference to type 'wchar_t' broken by a context change; 'wchar_t' was expected to be in '_Builtin_stddef', but now a candidate is found only in 'SwiftShims'
+  | |- note: the type was expected to be found in module '_Builtin_stddef' at 'C:\Users\sjc\AppData\Local\Programs\Swift\Toolchains\6.4.3+Asserts\usr\lib\swift\clang\include\module.modulemap'
+  | |- note: the type was actually found in module 'SwiftShims' at 'C:\Users\sjc\AppData\Local\Programs\Swift\Platforms\6.4.3\Windows.platform\Developer\SDKs\Windows.sdk\usr\lib\swift\shims\module.modulemap'
+  | `- note: declarations in the clang module '_Builtin_stddef' may be hidden by clang preprocessor macros
+<unknown>:0: note: attempting to recover from the previous modularization issue
+
+C:\Users\sjc\DSH20261213\GuardIOS\GuardCore\Tests\GuardCoreTests\PacketBuilderTests.swift:15:13: warning: variable 'seg' was never mutated; consider changing to 'let' constant [#VariableNeverMutated]
+13 |     func testUDPTransportChecksumVector() {
+14 |         let src: [UInt8] = [10,0,0,1], dst: [UInt8] = [10,0,0,2]
+15 |         var seg: [UInt8] = [0x04,0xD2, 0x00,0x35, 0x00,0x0A, 0x00,0x00, 0x68,0x69]
+   |             `- warning: variable 'seg' was never mutated; consider changing to 'let' constant [#VariableNeverMutated]
+16 |         XCTAssertEqual(PacketTools.transportChecksum(src: src, dst: dst, protocolNumber: 17, segment: seg), 0x7E67)
+17 |     }
+
+C:\Users\sjc\AppData\Local\Programs\Swift\Platforms\6.4.3\Windows.platform\Developer\SDKs\Windows.sdk\usr\lib\swift\windows\WinSDK.swiftmodule\x86_64-unknown-windows-msvc.swiftmodule:1:1: warning: reference to type 'wchar_t' broken by a context change; 'wchar_t' was expected to be in '_Builtin_stddef', but now a candidate is found only in 'SwiftShims'
+1 | _Builtin_stddef.wchar_t
+  | |- warning: reference to type 'wchar_t' broken by a context change; 'wchar_t' was expected to be in '_Builtin_stddef', but now a candidate is found only in 'SwiftShims'
+  | |- note: the type was expected to be found in module '_Builtin_stddef' at 'C:\Users\sjc\AppData\Local\Programs\Swift\Toolchains\6.4.3+Asserts\usr\lib\swift\clang\include\module.modulemap'
+  | |- note: the type was actually found in module 'SwiftShims' at 'C:\Users\sjc\AppData\Local\Programs\Swift\Platforms\6.4.3\Windows.platform\Developer\SDKs\Windows.sdk\usr\lib\swift\shims\module.modulemap'
+  | `- note: declarations in the clang module '_Builtin_stddef' may be hidden by clang preprocessor macros
+<unknown>:0: note: attempting to recover from the previous modularization issue
+
+[#VariableNeverMutated]: <https://docs.swift.org/compiler/documentation/diagnostics/variable-never-mutated>
+
+C:\Users\sjc\AppData\Local\Programs\Swift\Platforms\6.4.3\Windows.platform\Developer\SDKs\Windows.sdk\usr\lib\swift\windows\WinSDK.swiftmodule\x86_64-unknown-windows-msvc.swiftmodule:1:1: warning: reference to type 'wchar_t' broken by a context change; 'wchar_t' was expected to be in '_Builtin_stddef', but now a candidate is found only in 'SwiftShims'
+1 | _Builtin_stddef.wchar_t
+  | |- warning: reference to type 'wchar_t' broken by a context change; 'wchar_t' was expected to be in '_Builtin_stddef', but now a candidate is found only in 'SwiftShims'
+  | |- note: the type was expected to be found in module '_Builtin_stddef' at 'C:\Users\sjc\AppData\Local\Programs\Swift\Toolchains\6.4.3+Asserts\usr\lib\swift\clang\include\module.modulemap'
+  | |- note: the type was actually found in module 'SwiftShims' at 'C:\Users\sjc\AppData\Local\Programs\Swift\Platforms\6.4.3\Windows.platform\Developer\SDKs\Windows.sdk\usr\lib\swift\shims\module.modulemap'
+  | `- note: declarations in the clang module '_Builtin_stddef' may be hidden by clang preprocessor macros
+<unknown>:0: note: attempting to recover from the previous modularization issue
+
+C:\Users\sjc\AppData\Local\Programs\Swift\Platforms\6.4.3\Windows.platform\Developer\SDKs\Windows.sdk\usr\lib\swift\windows\WinSDK.swiftmodule\x86_64-unknown-windows-msvc.swiftmodule:1:1: warning: reference to type 'wchar_t' broken by a context change; 'wchar_t' was expected to be in '_Builtin_stddef', but now a candidate is found only in 'SwiftShims'
+1 | _Builtin_stddef.wchar_t
+  | |- warning: reference to type 'wchar_t' broken by a context change; 'wchar_t' was expected to be in '_Builtin_stddef', but now a candidate is found only in 'SwiftShims'
+  | |- note: the type was expected to be found in module '_Builtin_stddef' at 'C:\Users\sjc\AppData\Local\Programs\Swift\Toolchains\6.4.3+Asserts\usr\lib\swift\clang\include\module.modulemap'
+  | |- note: the type was actually found in module 'SwiftShims' at 'C:\Users\sjc\AppData\Local\Programs\Swift\Platforms\6.4.3\Windows.platform\Developer\SDKs\Windows.sdk\usr\lib\swift\shims\module.modulemap'
+  | `- note: declarations in the clang module '_Builtin_stddef' may be hidden by clang preprocessor macros
+<unknown>:0: note: attempting to recover from the previous modularization issue
+
+C:\Users\sjc\AppData\Local\Programs\Swift\Platforms\6.4.3\Windows.platform\Developer\SDKs\Windows.sdk\usr\lib\swift\windows\WinSDK.swiftmodule\x86_64-unknown-windows-msvc.swiftmodule:1:1: warning: reference to type 'wchar_t' broken by a context change; 'wchar_t' was expected to be in '_Builtin_stddef', but now a candidate is found only in 'SwiftShims'
+1 | _Builtin_stddef.wchar_t
+  | |- warning: reference to type 'wchar_t' broken by a context change; 'wchar_t' was expected to be in '_Builtin_stddef', but now a candidate is found only in 'SwiftShims'
+  | |- note: the type was expected to be found in module '_Builtin_stddef' at 'C:\Users\sjc\AppData\Local\Programs\Swift\Toolchains\6.4.3+Asserts\usr\lib\swift\clang\include\module.modulemap'
+  | |- note: the type was actually found in module 'SwiftShims' at 'C:\Users\sjc\AppData\Local\Programs\Swift\Platforms\6.4.3\Windows.platform\Developer\SDKs\Windows.sdk\usr\lib\swift\shims\module.modulemap'
+  | `- note: declarations in the clang module '_Builtin_stddef' may be hidden by clang preprocessor macros
+<unknown>:0: note: attempting to recover from the previous modularization issue
+
+C:\Users\sjc\AppData\Local\Programs\Swift\Platforms\6.4.3\Windows.platform\Developer\SDKs\Windows.sdk\usr\lib\swift\windows\WinSDK.swiftmodule\x86_64-unknown-windows-msvc.swiftmodule:1:1: warning: reference to type 'wchar_t' broken by a context change; 'wchar_t' was expected to be in '_Builtin_stddef', but now a candidate is found only in 'SwiftShims'
+1 | _Builtin_stddef.wchar_t
+  | |- warning: reference to type 'wchar_t' broken by a context change; 'wchar_t' was expected to be in '_Builtin_stddef', but now a candidate is found only in 'SwiftShims'
+  | |- note: the type was expected to be found in module '_Builtin_stddef' at 'C:\Users\sjc\AppData\Local\Programs\Swift\Toolchains\6.4.3+Asserts\usr\lib\swift\clang\include\module.modulemap'
+  | |- note: the type was actually found in module 'SwiftShims' at 'C:\Users\sjc\AppData\Local\Programs\Swift\Platforms\6.4.3\Windows.platform\Developer\SDKs\Windows.sdk\usr\lib\swift\shims\module.modulemap'
+  | `- note: declarations in the clang module '_Builtin_stddef' may be hidden by clang preprocessor macros
+<unknown>:0: note: attempting to recover from the previous modularization issue
+
+C:\Users\sjc\AppData\Local\Programs\Swift\Platforms\6.4.3\Windows.platform\Developer\SDKs\Windows.sdk\usr\lib\swift\windows\WinSDK.swiftmodule\x86_64-unknown-windows-msvc.swiftmodule:1:1: warning: reference to type 'wchar_t' broken by a context change; 'wchar_t' was expected to be in '_Builtin_stddef', but now a candidate is found only in 'SwiftShims'
+1 | _Builtin_stddef.wchar_t
+  | |- warning: reference to type 'wchar_t' broken by a context change; 'wchar_t' was expected to be in '_Builtin_stddef', but now a candidate is found only in 'SwiftShims'
+  | |- note: the type was expected to be found in module '_Builtin_stddef' at 'C:\Users\sjc\AppData\Local\Programs\Swift\Toolchains\6.4.3+Asserts\usr\lib\swift\clang\include\module.modulemap'
+  | |- note: the type was actually found in module 'SwiftShims' at 'C:\Users\sjc\AppData\Local\Programs\Swift\Platforms\6.4.3\Windows.platform\Developer\SDKs\Windows.sdk\usr\lib\swift\shims\module.modulemap'
+  | `- note: declarations in the clang module '_Builtin_stddef' may be hidden by clang preprocessor macros
+<unknown>:0: note: attempting to recover from the previous modularization issue
+
+C:\Users\sjc\AppData\Local\Programs\Swift\Platforms\6.4.3\Windows.platform\Developer\SDKs\Windows.sdk\usr\lib\swift\windows\WinSDK.swiftmodule\x86_64-unknown-windows-msvc.swiftmodule:1:1: warning: reference to type 'wchar_t' broken by a context change; 'wchar_t' was expected to be in '_Builtin_stddef', but now a candidate is found only in 'SwiftShims'
+1 | _Builtin_stddef.wchar_t
+  | |- warning: reference to type 'wchar_t' broken by a context change; 'wchar_t' was expected to be in '_Builtin_stddef', but now a candidate is found only in 'SwiftShims'
+  | |- note: the type was expected to be found in module '_Builtin_stddef' at 'C:\Users\sjc\AppData\Local\Programs\Swift\Toolchains\6.4.3+Asserts\usr\lib\swift\clang\include\module.modulemap'
+  | |- note: the type was actually found in module 'SwiftShims' at 'C:\Users\sjc\AppData\Local\Programs\Swift\Platforms\6.4.3\Windows.platform\Developer\SDKs\Windows.sdk\usr\lib\swift\shims\module.modulemap'
+  | `- note: declarations in the clang module '_Builtin_stddef' may be hidden by clang preprocessor macros
+<unknown>:0: note: attempting to recover from the previous modularization issue
+
+C:\Users\sjc\AppData\Local\Programs\Swift\Platforms\6.4.3\Windows.platform\Developer\SDKs\Windows.sdk\usr\lib\swift\windows\WinSDK.swiftmodule\x86_64-unknown-windows-msvc.swiftmodule:1:1: warning: reference to type 'wchar_t' broken by a context change; 'wchar_t' was expected to be in '_Builtin_stddef', but now a candidate is found only in 'SwiftShims'
+1 | _Builtin_stddef.wchar_t
+  | |- warning: reference to type 'wchar_t' broken by a context change; 'wchar_t' was expected to be in '_Builtin_stddef', but now a candidate is found only in 'SwiftShims'
+  | |- note: the type was expected to be found in module '_Builtin_stddef' at 'C:\Users\sjc\AppData\Local\Programs\Swift\Toolchains\6.4.3+Asserts\usr\lib\swift\clang\include\module.modulemap'
+  | |- note: the type was actually found in module 'SwiftShims' at 'C:\Users\sjc\AppData\Local\Programs\Swift\Platforms\6.4.3\Windows.platform\Developer\SDKs\Windows.sdk\usr\lib\swift\shims\module.modulemap'
+  | `- note: declarations in the clang module '_Builtin_stddef' may be hidden by clang preprocessor macros
+<unknown>:0: note: attempting to recover from the previous modularization issue
+
+C:\Users\sjc\AppData\Local\Programs\Swift\Platforms\6.4.3\Windows.platform\Developer\SDKs\Windows.sdk\usr\lib\swift\windows\WinSDK.swiftmodule\x86_64-unknown-windows-msvc.swiftmodule:1:1: warning: reference to type 'wchar_t' broken by a context change; 'wchar_t' was expected to be in '_Builtin_stddef', but now a candidate is found only in 'SwiftShims'
+1 | _Builtin_stddef.wchar_t
+  | |- warning: reference to type 'wchar_t' broken by a context change; 'wchar_t' was expected to be in '_Builtin_stddef', but now a candidate is found only in 'SwiftShims'
+  | |- note: the type was expected to be found in module '_Builtin_stddef' at 'C:\Users\sjc\AppData\Local\Programs\Swift\Toolchains\6.4.3+Asserts\usr\lib\swift\clang\include\module.modulemap'
+  | |- note: the type was actually found in module 'SwiftShims' at 'C:\Users\sjc\AppData\Local\Programs\Swift\Platforms\6.4.3\Windows.platform\Developer\SDKs\Windows.sdk\usr\lib\swift\shims\module.modulemap'
+  | `- note: declarations in the clang module '_Builtin_stddef' may be hidden by clang preprocessor macros
+<unknown>:0: note: attempting to recover from the previous modularization issue
+
+[70 / 79] GuardCoreTests-product
+[72 / 79] GuardCoreTests-product
+[76 / 82] GuardCoreTests-test-runner
+[80 / 82] GuardCoreTests-test-runner
+[80 / 83] GuardCoreTests-test-runner
+[83 / 83] GuardCoreTests-test-runner
+Build complete! (30.08 secs)
+warning: unable to create symbolic link at C:\Users\sjc\DSH20261213\GuardIOS\GuardCore\.build\debug: encountered an I/O error (code: 512) while reading C:\Users\sjc\DSH20261213\GuardIOS\GuardCore\.build\debug
+Test Suite 'All tests' started at 2026-12-16 07:50:19.331
+Test Suite 'Debug-windows-x86_64.xctest' started at 2026-12-16 07:50:19.334
+Test Suite 'ActiveMinuteBucketTests' started at 2026-12-16 07:50:19.334
+Test Case 'ActiveMinuteBucketTests.testChatLikeSmallTraffic' started at 2026-12-16 07:50:19.334
+Test Case 'ActiveMinuteBucketTests.testChatLikeSmallTraffic' passed (0.002 seconds)
+Test Case 'ActiveMinuteBucketTests.testFullBucketCounts' started at 2026-12-16 07:50:19.335
+Test Case 'ActiveMinuteBucketTests.testFullBucketCounts' passed (0.0 seconds)
+Test Case 'ActiveMinuteBucketTests.testNegativeTimestamp' started at 2026-12-16 07:50:19.335
+Test Case 'ActiveMinuteBucketTests.testNegativeTimestamp' passed (0.0 seconds)
+Test Case 'ActiveMinuteBucketTests.testNonPositiveLenIgnored' started at 2026-12-16 07:50:19.336
+Test Case 'ActiveMinuteBucketTests.testNonPositiveLenIgnored' passed (0.0 seconds)
+Test Case 'ActiveMinuteBucketTests.testOutOfOrderTimestampsAccumulate' started at 2026-12-16 07:50:19.336
+Test Case 'ActiveMinuteBucketTests.testOutOfOrderTimestampsAccumulate' passed (0.0 seconds)
+Test Case 'ActiveMinuteBucketTests.testPartialBucketNotCounted' started at 2026-12-16 07:50:19.336
+Test Case 'ActiveMinuteBucketTests.testPartialBucketNotCounted' passed (0.0 seconds)
+Test Case 'ActiveMinuteBucketTests.testReset' started at 2026-12-16 07:50:19.336
+Test Case 'ActiveMinuteBucketTests.testReset' passed (0.0 seconds)
+Test Case 'ActiveMinuteBucketTests.testScreenOffGapNotBridged' started at 2026-12-16 07:50:19.336
+Test Case 'ActiveMinuteBucketTests.testScreenOffGapNotBridged' passed (0.0 seconds)
+Test Case 'ActiveMinuteBucketTests.testVideoLikeTraffic' started at 2026-12-16 07:50:19.336
+Test Case 'ActiveMinuteBucketTests.testVideoLikeTraffic' passed (0.0 seconds)
+Test Suite 'ActiveMinuteBucketTests' passed at 2026-12-16 07:50:19.336
+	 Executed 9 tests, with 0 failures (0 unexpected) in 0.003 (0.003) seconds
+Test Suite 'ConfigStoreTests' started at 2026-12-16 07:50:19.336
+Test Case 'ConfigStoreTests.testDecodeMissingFieldsUseDefaults' started at 2026-12-16 07:50:19.337
+Test Case 'ConfigStoreTests.testDecodeMissingFieldsUseDefaults' passed (0.0 seconds)
+Test Case 'ConfigStoreTests.testDecodeSpecExample' started at 2026-12-16 07:50:19.337
+Test Case 'ConfigStoreTests.testDecodeSpecExample' passed (0.215 seconds)
+Test Case 'ConfigStoreTests.testHotUpdateVersionRollback' started at 2026-12-16 07:50:19.552
+Test Case 'ConfigStoreTests.testHotUpdateVersionRollback' passed (0.017 seconds)
+Test Case 'ConfigStoreTests.testInvalidConfigRejected' started at 2026-12-16 07:50:19.568
+Test Case 'ConfigStoreTests.testInvalidConfigRejected' passed (0.0 seconds)
+Test Case 'ConfigStoreTests.testLoadBundledConfigFile' started at 2026-12-16 07:50:19.569
+Test Case 'ConfigStoreTests.testLoadBundledConfigFile' passed (0.0 seconds)
+Test Case 'ConfigStoreTests.testPersistenceAcrossRestart' started at 2026-12-16 07:50:19.569
+Test Case 'ConfigStoreTests.testPersistenceAcrossRestart' passed (0.01 seconds)
+Test Suite 'ConfigStoreTests' passed at 2026-12-16 07:50:19.579
+	 Executed 6 tests, with 0 failures (0 unexpected) in 0.243 (0.243) seconds
+Test Suite 'DNSParserTests' started at 2026-12-16 07:50:19.579
+Test Case 'DNSParserTests.testBuildAnswer' started at 2026-12-16 07:50:19.579
+Test Case 'DNSParserTests.testBuildAnswer' passed (0.104 seconds)
+Test Case 'DNSParserTests.testBuildNXDomain' started at 2026-12-16 07:50:19.684
+Test Case 'DNSParserTests.testBuildNXDomain' passed (0.0 seconds)
+Test Case 'DNSParserTests.testCorruptReturnsNil' started at 2026-12-16 07:50:19.684
+Test Case 'DNSParserTests.testCorruptReturnsNil' passed (0.0 seconds)
+Test Case 'DNSParserTests.testNXDomainRejectsResponse' started at 2026-12-16 07:50:19.684
+Test Case 'DNSParserTests.testNXDomainRejectsResponse' passed (0.0 seconds)
+Test Case 'DNSParserTests.testParseAnswerWithCompression' started at 2026-12-16 07:50:19.684
+Test Case 'DNSParserTests.testParseAnswerWithCompression' passed (0.0 seconds)
+Test Case 'DNSParserTests.testParseFixtureAnswer' started at 2026-12-16 07:50:19.684
+Test Case 'DNSParserTests.testParseFixtureAnswer' passed (0.001 seconds)
+Test Case 'DNSParserTests.testParseQuery' started at 2026-12-16 07:50:19.685
+Test Case 'DNSParserTests.testParseQuery' passed (0.0 seconds)
+Test Suite 'DNSParserTests' passed at 2026-12-16 07:50:19.685
+	 Executed 7 tests, with 0 failures (0 unexpected) in 0.106 (0.106) seconds
+Test Suite 'DomainMatcherTests' started at 2026-12-16 07:50:19.685
+Test Case 'DomainMatcherTests.testAmbiguousIncludedWhenAsked' started at 2026-12-16 07:50:19.685
+Test Case 'DomainMatcherTests.testAmbiguousIncludedWhenAsked' passed (0.0 seconds)
+Test Case 'DomainMatcherTests.testDefaultsDoNotMatchChatDomains' started at 2026-12-16 07:50:19.686
+Test Case 'DomainMatcherTests.testDefaultsDoNotMatchChatDomains' passed (0.0 seconds)
+Test Case 'DomainMatcherTests.testExactMatch' started at 2026-12-16 07:50:19.686
+Test Case 'DomainMatcherTests.testExactMatch' passed (0.0 seconds)
+Test Case 'DomainMatcherTests.testIPDomainMapCNAMERecordAndReingest' started at 2026-12-16 07:50:19.686
+Test Case 'DomainMatcherTests.testIPDomainMapCNAMERecordAndReingest' passed (0.0 seconds)
+Test Case 'DomainMatcherTests.testIPDomainMapTTL' started at 2026-12-16 07:50:19.686
+Test Case 'DomainMatcherTests.testIPDomainMapTTL' passed (0.0 seconds)
+Test Case 'DomainMatcherTests.testSuffixMatch' started at 2026-12-16 07:50:19.686
+Test Case 'DomainMatcherTests.testSuffixMatch' passed (0.0 seconds)
+Test Suite 'DomainMatcherTests' passed at 2026-12-16 07:50:19.686
+	 Executed 6 tests, with 0 failures (0 unexpected) in 0.001 (0.001) seconds
+Test Suite 'PacketBuilderTests' started at 2026-12-16 07:50:19.686
+Test Case 'PacketBuilderTests.testBuildUDPChecksumVerifiesToZero' started at 2026-12-16 07:50:19.686
+Test Case 'PacketBuilderTests.testBuildUDPChecksumVerifiesToZero' passed (0.0 seconds)
+Test Case 'PacketBuilderTests.testBuildUDPRoundTrip' started at 2026-12-16 07:50:19.687
+Test Case 'PacketBuilderTests.testBuildUDPRoundTrip' passed (0.0 seconds)
+Test Case 'PacketBuilderTests.testIPv4HeaderChecksumVector' started at 2026-12-16 07:50:19.687
+Test Case 'PacketBuilderTests.testIPv4HeaderChecksumVector' passed (0.0 seconds)
+Test Case 'PacketBuilderTests.testOddLengthChecksum' started at 2026-12-16 07:50:19.687
+Test Case 'PacketBuilderTests.testOddLengthChecksum' passed (0.0 seconds)
+Test Case 'PacketBuilderTests.testParseRejectsInvalidPackets' started at 2026-12-16 07:50:19.687
+Test Case 'PacketBuilderTests.testParseRejectsInvalidPackets' passed (0.104 seconds)
+Test Case 'PacketBuilderTests.testParseTCP' started at 2026-12-16 07:50:19.791
+Test Case 'PacketBuilderTests.testParseTCP' passed (0.105 seconds)
+Test Case 'PacketBuilderTests.testUDPTransportChecksumVector' started at 2026-12-16 07:50:19.896
+Test Case 'PacketBuilderTests.testUDPTransportChecksumVector' passed (0.108 seconds)
+Test Suite 'PacketBuilderTests' passed at 2026-12-16 07:50:20.004
+	 Executed 7 tests, with 0 failures (0 unexpected) in 0.318 (0.318) seconds
+Test Suite 'PushPayloadTests' started at 2026-12-16 07:50:20.004
+Test Case 'PushPayloadTests.testBarkEscapesSlashes' started at 2026-12-16 07:50:20.004
+Test Case 'PushPayloadTests.testBarkEscapesSlashes' passed (0.001 seconds)
+Test Case 'PushPayloadTests.testBarkURL' started at 2026-12-16 07:50:20.005
+Test Case 'PushPayloadTests.testBarkURL' passed (0.0 seconds)
+Test Case 'PushPayloadTests.testDailyReportText' started at 2026-12-16 07:50:20.005
+Test Case 'PushPayloadTests.testDailyReportText' passed (0.0 seconds)
+Test Case 'PushPayloadTests.testNtfyRequest' started at 2026-12-16 07:50:20.005
+Test Case 'PushPayloadTests.testNtfyRequest' passed (0.0 seconds)
+Test Case 'PushPayloadTests.testRequestsOnlyConfiguredChannels' started at 2026-12-16 07:50:20.005
+Test Case 'PushPayloadTests.testRequestsOnlyConfiguredChannels' passed (0.001 seconds)
+Test Case 'PushPayloadTests.testWecomRequest' started at 2026-12-16 07:50:20.006
+Test Case 'PushPayloadTests.testWecomRequest' passed (0.105 seconds)
+Test Suite 'PushPayloadTests' passed at 2026-12-16 07:50:20.111
+	 Executed 6 tests, with 0 failures (0 unexpected) in 0.107 (0.107) seconds
+Test Suite 'QuotaEngineTests' started at 2026-12-16 07:50:20.111
+Test Case 'QuotaEngineTests.testDayKeyAndDST' started at 2026-12-16 07:50:20.111
+Test Case 'QuotaEngineTests.testDayKeyAndDST' passed (0.001 seconds)
+Test Case 'QuotaEngineTests.testLedgerDayReset' started at 2026-12-16 07:50:20.113
+Test Case 'QuotaEngineTests.testLedgerDayReset' passed (0.0 seconds)
+Test Case 'QuotaEngineTests.testLedgerNotifyEscalation' started at 2026-12-16 07:50:20.113
+Test Case 'QuotaEngineTests.testLedgerNotifyEscalation' passed (0.0 seconds)
+Test Case 'QuotaEngineTests.testSecondsStateMatchesAndroid' started at 2026-12-16 07:50:20.113
+Test Case 'QuotaEngineTests.testSecondsStateMatchesAndroid' passed (0.0 seconds)
+Test Case 'QuotaEngineTests.testStateMachine80And100' started at 2026-12-16 07:50:20.113
+Test Case 'QuotaEngineTests.testStateMachine80And100' passed (0.0 seconds)
+Test Case 'QuotaEngineTests.testZeroLimitIsUnlimited' started at 2026-12-16 07:50:20.113
+Test Case 'QuotaEngineTests.testZeroLimitIsUnlimited' passed (0.0 seconds)
+Test Suite 'QuotaEngineTests' passed at 2026-12-16 07:50:20.114
+	 Executed 6 tests, with 0 failures (0 unexpected) in 0.002 (0.002) seconds
+Test Suite 'SNIParserTests' started at 2026-12-16 07:50:20.114
+Test Case 'SNIParserTests.testBasicClientHello' started at 2026-12-16 07:50:20.114
+Test Case 'SNIParserTests.testBasicClientHello' passed (0.0 seconds)
+Test Case 'SNIParserTests.testFixtureClientHello' started at 2026-12-16 07:50:20.114
+Test Case 'SNIParserTests.testFixtureClientHello' passed (0.001 seconds)
+Test Case 'SNIParserTests.testFixtureRealClientHello' started at 2026-12-16 07:50:20.114
+Test Case 'SNIParserTests.testFixtureRealClientHello' passed (0.0 seconds)
+Test Case 'SNIParserTests.testNonTLSReturnsNil' started at 2026-12-16 07:50:20.115
+Test Case 'SNIParserTests.testNonTLSReturnsNil' passed (0.0 seconds)
+Test Case 'SNIParserTests.testPaddingAndECHStillParse' started at 2026-12-16 07:50:20.115
+Test Case 'SNIParserTests.testPaddingAndECHStillParse' passed (0.0 seconds)
+Test Case 'SNIParserTests.testTruncatedRecordReturnsNil' started at 2026-12-16 07:50:20.115
+Test Case 'SNIParserTests.testTruncatedRecordReturnsNil' passed (0.0 seconds)
+Test Case 'SNIParserTests.testUppercaseAndTrailingDotNormalized' started at 2026-12-16 07:50:20.115
+Test Case 'SNIParserTests.testUppercaseAndTrailingDotNormalized' passed (0.0 seconds)
+Test Suite 'SNIParserTests' passed at 2026-12-16 07:50:20.115
+	 Executed 7 tests, with 0 failures (0 unexpected) in 0.002 (0.002) seconds
+Test Suite 'Debug-windows-x86_64.xctest' passed at 2026-12-16 07:50:20.115
+	 Executed 54 tests, with 0 failures (0 unexpected) in 0.781 (0.781) seconds
+Test Suite 'All tests' passed at 2026-12-16 07:50:20.115
+	 Executed 54 tests, with 0 failures (0 unexpected) in 0.781 (0.781) seconds
+◊ Test run started.
+→ Testing Library Version: 6.4.3 (ba0861fb203553c)
+→ Target Platform: x86_64-unknown-windows-msvc
+√ Test run with 0 tests in 0 suites passed after 0.001 seconds.
