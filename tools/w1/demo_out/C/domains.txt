@@ -1,0 +1,11 @@
+long.weixin.qq.com
+mmbiz.qpic.cn
+mp.weixin.qq.com
+mpvideo.qpic.cn
+pic.qq.com
+res.wx.qq.com
+short.weixin.qq.com
+szextshort.weixin.qq.com
+video.qq.com
+weixin.qq.com
+wx.qlogo.cn
