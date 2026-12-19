@@ -1,0 +1,47 @@
+# XcodeGen 生成产物（由 project.yml 生成，不入库）
+*.xcodeproj/
+*.xcworkspace/
+
+# Xcode 构建/用户数据
+.build/
+GuardCore/Info.plist
+GuardCore/.swiftpm/
+build/
+DerivedData/
+xcuserdata/
+*.xcuserstate
+*.xcscmblueprint
+*.xccheckout
+*.moved-aside
+*.hmap
+*.ipa
+*.dSYM.zip
+*.dSYM
+*.xcactivitylog
+xcodebuild.log
+
+# SwiftPM
+.swiftpm/
+.build
+Package.resolved
+
+# macOS / 编辑器
+.DS_Store
+._*
+*.swp
+*~
+.idea/
+.vscode/
+*.orig
+*.rej
+
+# 本地证书/配置文件
+*.mobileprovision
+*.p12
+*.cer
+*.provisionprofile
+ExportOptions.plist
+
+# Windows
+Thumbs.db
+desktop.ini
