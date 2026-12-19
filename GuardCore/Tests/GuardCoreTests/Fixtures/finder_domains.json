@@ -1,0 +1,16 @@
+{
+  "config_version": 1,
+  "calibrated_at": "2026-12-16",
+  "wechat_version": "uncalibrated",
+  "channels_domains": [
+    "finder.video.qq.com",
+    "channels.weixin.qq.com"
+  ],
+  "ambiguous_domains": [
+    {
+      "domain": "mpvideo.qpic.cn",
+      "note": "公众号视频，默认不计"
+    }
+  ],
+  "byte_threshold_per_min": 204800
+}
