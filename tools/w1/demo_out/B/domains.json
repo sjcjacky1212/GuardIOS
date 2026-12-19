@@ -1,0 +1,71 @@
+{
+  "tag": "B",
+  "start": "",
+  "end": "",
+  "duration_sec": 600,
+  "capture_filter": "tls.handshake.extensions_server_name",
+  "event_count": 160,
+  "unique_domains": 12,
+  "domains": [
+    {
+      "domain": "weixin.qq.com",
+      "packets": 156,
+      "bytes": 1267028
+    },
+    {
+      "domain": "finder-api.weixin.qq.com",
+      "packets": 193,
+      "bytes": 1815496
+    },
+    {
+      "domain": "wxfinder.qq.com",
+      "packets": 222,
+      "bytes": 938907
+    },
+    {
+      "domain": "long.weixin.qq.com",
+      "packets": 184,
+      "bytes": 1055165
+    },
+    {
+      "domain": "mmbiz.qpic.cn",
+      "packets": 213,
+      "bytes": 1827919
+    },
+    {
+      "domain": "short.weixin.qq.com",
+      "packets": 141,
+      "bytes": 1041894
+    },
+    {
+      "domain": "res.wx.qq.com",
+      "packets": 124,
+      "bytes": 946463
+    },
+    {
+      "domain": "finder.video.qq.com",
+      "packets": 299,
+      "bytes": 1739314
+    },
+    {
+      "domain": "szextshort.weixin.qq.com",
+      "packets": 201,
+      "bytes": 1157450
+    },
+    {
+      "domain": "channels.weixin.qq.com",
+      "packets": 117,
+      "bytes": 1145637
+    },
+    {
+      "domain": "wx.qlogo.cn",
+      "packets": 261,
+      "bytes": 1348000
+    },
+    {
+      "domain": "mp.weixin.qq.com",
+      "packets": 187,
+      "bytes": 1470547
+    }
+  ]
+}
