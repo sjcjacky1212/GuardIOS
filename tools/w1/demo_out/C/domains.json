@@ -1,0 +1,66 @@
+{
+  "tag": "C",
+  "start": "",
+  "end": "",
+  "duration_sec": 600,
+  "capture_filter": "tls.handshake.extensions_server_name",
+  "event_count": 80,
+  "unique_domains": 11,
+  "domains": [
+    {
+      "domain": "mmbiz.qpic.cn",
+      "packets": 151,
+      "bytes": 572748
+    },
+    {
+      "domain": "wx.qlogo.cn",
+      "packets": 154,
+      "bytes": 904908
+    },
+    {
+      "domain": "res.wx.qq.com",
+      "packets": 101,
+      "bytes": 862608
+    },
+    {
+      "domain": "mp.weixin.qq.com",
+      "packets": 103,
+      "bytes": 758952
+    },
+    {
+      "domain": "video.qq.com",
+      "packets": 58,
+      "bytes": 297188
+    },
+    {
+      "domain": "mpvideo.qpic.cn",
+      "packets": 63,
+      "bytes": 606144
+    },
+    {
+      "domain": "short.weixin.qq.com",
+      "packets": 99,
+      "bytes": 707179
+    },
+    {
+      "domain": "szextshort.weixin.qq.com",
+      "packets": 62,
+      "bytes": 477984
+    },
+    {
+      "domain": "pic.qq.com",
+      "packets": 132,
+      "bytes": 714195
+    },
+    {
+      "domain": "long.weixin.qq.com",
+      "packets": 151,
+      "bytes": 1150358
+    },
+    {
+      "domain": "weixin.qq.com",
+      "packets": 149,
+      "bytes": 878481
+    }
+  ]
+}
