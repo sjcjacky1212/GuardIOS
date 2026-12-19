@@ -1,0 +1,14 @@
+{
+  "config_version": 1,
+  "calibrated_at": "",
+  "wechat_version": "",
+  "channels_domains": [
+    "finder.video.qq.com",
+    "wxfinder.qq.com",
+    "finder-api.weixin.qq.com",
+    "channels.weixin.qq.com"
+  ],
+  "ambiguous_domains": [],
+  "byte_threshold_per_min": 204800,
+  "_note": "自动生成草稿：请人工复核用途，把误杀域名移入 ambiguous_domains 或删除后再定稿"
+}
