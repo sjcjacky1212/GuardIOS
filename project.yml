@@ -1,0 +1,218 @@
+# GuardIOS — XcodeGen project spec
+# Windows 上只写文本；Mac / CI 上执行：xcodegen generate  （生成 GuardIOS.xcodeproj，不提交）
+# 语法参考：https://github.com/yonaskolb/XcodeGen/blob/master/Docs/ProjectSpec.md
+# 注：GuardCore 以本地 SwiftPM 包（packages.GuardCore.path = GuardCore）依赖进 4 个 target，源码里 `import GuardCore`；
+#     同时 GuardCore/Package.swift 供 CI 的 core-tests job 执行 swift test。/
+
+name: GuardIOS
+options:
+  bundleIdPrefix: com.sjcj.guard
+  deploymentTarget:
+    iOS: "16.0"
+  xcodeVersion: "16.4"
+  developmentLanguage: zh-Hans
+  minimumXcodeGenVersion: "2.38.0"
+  createIntermediateGroups: true
+  groupSortPosition: top
+
+packages:
+  GuardCore:
+    path: GuardCore
+
+
+settings:
+  base:
+    SWIFT_VERSION: "5.9"
+    TARGETED_DEVICE_FAMILY: "1"
+    IPHONEOS_DEPLOYMENT_TARGET: "16.0"
+    CODE_SIGN_STYLE: Automatic
+    DEVELOPMENT_TEAM: ""
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    GENERATE_INFOPLIST_FILE: NO
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+    SWIFT_EMIT_LOC_STRINGS: NO
+    DEAD_CODE_STRIPPING: YES
+
+targets:
+
+  # ------------------------------------------------------------------
+  # 主 App（SwiftUI 生命周期，不使用 UIApplicationSceneManifest）
+  # ------------------------------------------------------------------
+  GuardIOS:
+    type: application
+    platform: iOS
+    sources:
+      - path: GuardIOS/App
+    resources:
+      - path: config/finder_domains.json
+    info:
+      path: GuardIOS/App/Info.plist
+      properties:
+        CFBundleDisplayName: 使用管控
+        CFBundleName: $(PRODUCT_NAME)
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleDevelopmentRegion: $(DEVELOPMENT_LANGUAGE)
+        UILaunchScreen: {}
+        UIRequiresFullScreen: true
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+        UIApplicationSupportsIndirectInputEvents: true
+        ITSAppUsesNonExemptEncryption: false
+        NSLocalNetworkUsageDescription: 用于局域网调试与配置同步（可选）。
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.sjcj.guard.GuardIOS
+        PRODUCT_NAME: GuardIOS
+        INFOPLIST_FILE: GuardIOS/App/Info.plist
+        CODE_SIGN_ENTITLEMENTS: GuardIOS/App/GuardIOS.entitlements
+    entitlements:
+      path: GuardIOS/App/GuardIOS.entitlements
+      properties:
+        com.apple.developer.family-controls: true
+        com.apple.security.application-groups:
+          - group.com.sjcj.guard
+    # target 依赖默认以 embed 方式加入：app-extension → PlugIns，framework → Frameworks
+    dependencies:
+      - target: MonitorExt
+        embed: true
+      - target: ShieldExt
+        embed: true
+      - target: TunnelExt
+        embed: true
+      - package: GuardCore
+        product: GuardCore
+
+  # ------------------------------------------------------------------
+  # DeviceActivityMonitor 扩展（ManagedSettings / DeviceActivity / FamilyControls）
+  # ------------------------------------------------------------------
+  MonitorExt:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: GuardIOS/Monitor
+    info:
+      path: GuardIOS/Monitor/Info.plist
+      properties:
+        CFBundleDisplayName: 使用管控监控
+        CFBundleName: $(PRODUCT_NAME)
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.deviceactivity.monitor-extension
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).DeviceActivityMonitorExtension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.sjcj.guard.GuardIOS.MonitorExt
+        PRODUCT_NAME: MonitorExt
+        INFOPLIST_FILE: GuardIOS/Monitor/Info.plist
+        CODE_SIGN_ENTITLEMENTS: GuardIOS/Monitor/MonitorExt.entitlements
+
+    dependencies:
+      - package: GuardCore
+        product: GuardCore
+    entitlements:
+      path: GuardIOS/Monitor/MonitorExt.entitlements
+      properties:
+        com.apple.developer.family-controls: true
+        com.apple.security.application-groups:
+          - group.com.sjcj.guard
+
+  # ------------------------------------------------------------------
+  # ShieldConfiguration 扩展（不 import FamilyControls → 只给 App Group，不给 family-controls）
+  # ------------------------------------------------------------------
+  ShieldExt:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: GuardIOS/Shield
+    info:
+      path: GuardIOS/Shield/Info.plist
+      properties:
+        CFBundleDisplayName: 使用管控提示
+        CFBundleName: $(PRODUCT_NAME)
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.ManagedSettingsUI.shield-configuration-service
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).ShieldConfigurationExtension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.sjcj.guard.GuardIOS.ShieldExt
+        PRODUCT_NAME: ShieldExt
+        INFOPLIST_FILE: GuardIOS/Shield/Info.plist
+        CODE_SIGN_ENTITLEMENTS: GuardIOS/Shield/ShieldExt.entitlements
+
+    dependencies:
+      - package: GuardCore
+        product: GuardCore
+    entitlements:
+      path: GuardIOS/Shield/ShieldExt.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.com.sjcj.guard
+
+  # ------------------------------------------------------------------
+  # Packet Tunnel 扩展（NetworkExtension）
+  # ------------------------------------------------------------------
+  TunnelExt:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: GuardIOS/Tunnel
+    info:
+      path: GuardIOS/Tunnel/Info.plist
+      properties:
+        CFBundleDisplayName: 使用管控隧道
+        CFBundleName: $(PRODUCT_NAME)
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.networkextension.packet-tunnel
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).PacketTunnelProvider
+          NSExtensionAttributes:
+            NEProviderClasses:
+              com.apple.networkextension.packet-tunnel: $(PRODUCT_MODULE_NAME).PacketTunnelProvider
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.sjcj.guard.GuardIOS.TunnelExt
+        PRODUCT_NAME: TunnelExt
+        INFOPLIST_FILE: GuardIOS/Tunnel/Info.plist
+        CODE_SIGN_ENTITLEMENTS: GuardIOS/Tunnel/TunnelExt.entitlements
+
+    dependencies:
+      - package: GuardCore
+        product: GuardCore
+    entitlements:
+      path: GuardIOS/Tunnel/TunnelExt.entitlements
+      properties:
+        com.apple.developer.networking.networkextension:
+          - packet-tunnel-provider
+        com.apple.security.application-groups:
+          - group.com.sjcj.guard
+
+# ----------------------------------------------------------------------
+# Schemes：每个 target 一个 scheme，xcodebuild -scheme GuardIOS 即可编主 App + 3 扩展
+# ----------------------------------------------------------------------
+schemes:
+  GuardIOS:
+    build:
+      targets:
+        GuardIOS: all
+    run:
+      config: Debug
+    archive:
+      config: Release
+  MonitorExt:
+    build:
+      targets:
+        MonitorExt: all
+  ShieldExt:
+    build:
+      targets:
+        ShieldExt: all
+  TunnelExt:
+    build:
+      targets:
+        TunnelExt: all
