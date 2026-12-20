@@ -232,6 +232,10 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
     private var blockedDomainsToday: [String: Int] = [:]
     private var blockedUntil: [String: TimeInterval] = [:]
     private var lastPersist = Date.distantPast
+    /// 与 Monitor 共享的 `ledger` 写入单独按 30 秒节流（其余 finder_* 独立 key 仍 10 秒）：
+    /// ledger 是 Monitor（read-modify-write shortVideo/games）与 Tunnel（read-modify-write finder）
+    /// 共同写的对象，写越频繁、跨进程互相覆盖的窗口概率越大（README §4.2 已知竞态）。
+    private var lastLedgerPersist = Date.distantPast
     private var lastBucketedMinute: Int64 = -1
     private var lastFlushedMinute: Int64 = -1
     private var lastCheckedQuotaMinute: Int64 = -1
@@ -398,7 +402,7 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
             lastMaintenance = now
             loadConfigIfChanged()
             ipMap.purgeExpired(now: Int64(now.timeIntervalSince1970))
-            persistState(now: now, force: true)
+            persistState(now: now, force: false)
             maybeSendDailyReport(now: now)
         }
         if now.timeIntervalSince(lastPushAttempt) >= 30 {
@@ -557,7 +561,7 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
         // 进入新分钟：ActiveMinuteBucket.feed 内部已结算上一分钟并开新桶。
         if minute != lastBucketedMinute {
             lastBucketedMinute = minute
-            persistState(now: now, force: true)
+            persistState(now: now, force: false)
         }
         // 分钟变化后检查 80% / 100% 事件（封禁判定本身在 handleDNSQuery 里每次查询都做）。
         if minute != lastCheckedQuotaMinute {
@@ -573,7 +577,7 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
         lastFlushedMinute = minute
         if bucket.currentBucketBytes > 0 {
             bucket.flush()
-            persistState(now: now, force: true)
+            persistState(now: now, force: false)
         }
         checkFinderQuotaEvents(now: now)
     }
@@ -712,6 +716,9 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
     // MARK: - 状态持久化（App Group：finder_active_minutes_today / finder_bytes_today / video_date / finder_ledger / ledger.finder）
 
     /// 写 App Group 状态与账本；force=false 时按 10 秒节流（调用方为每秒 tick）。
+    /// - finder_active_minutes_today / finder_bytes_today / video_date / finder_ledger 只由 Tunnel 写 → 10 秒节流。
+    /// - `ledger`（与 Monitor 共享，两边都 read-modify-write）→ 另按 30 秒节流，减小跨进程互相覆盖的窗口；
+    ///   跨日重置 / startTunnel / teardown 仍用 force:true 立即写。
     private func persistState(now: Date, force: Bool) {
         if !force && now.timeIntervalSince(lastPersist) < 10 { return }
         lastPersist = now
@@ -731,7 +738,8 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
         if let data = try? JSONSerialization.data(withJSONObject: finderLedger, options: []) {
             d.set(data, forKey: AppGroupKeys.finderLedger)
         }
-        // 主 App 的 ledger JSON：只改 finder 子对象与相关字段，其余字段原样保留。
+        // 共享 ledger：30 秒节流（force 立即写）。写前才读、只改 finder 子对象与相关字段，其余字段原样保留。
+        guard force || now.timeIntervalSince(lastLedgerPersist) >= 30 else { return }
         var ledger = readLedger()
         let ledgerDate = (ledger["date"] as? String) ?? ""
         if ledgerDate.isEmpty { ledger["date"] = bucketDate }
@@ -740,6 +748,7 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
         ledger["finderLimitMinutes"] = config.quotaFinderMinutes
         ledger["tunnelEnabledForFinder"] = true
         writeLedger(ledger)
+        lastLedgerPersist = now
         lastPersist = now
     }
 

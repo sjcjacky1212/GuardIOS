@@ -164,3 +164,12 @@ C) 真机首跑问题（详见 `docs/AUDIT_2026-12-21.md` 第二轮）：
 文档：`docs/REAL_DEVICE_TEST_PLAN.md` §7 增加「隧道参数」（接口 10.8.0.1/32、虚拟 DNS 10.8.0.2、includedRoutes 10.8.0.2/32、NEDNSSettings servers 10.8.0.2 matchDomains [""]）与「验证 DNS 走隧道」（nslookup finder.video.qq.com + finder_bytes_today 增长；浏览器仅辅助不能单独证明；排查顺序）；`README.md` §8.3 同步一句验证方式。
 
 验证：`tools/check_project.py` PASS 97 / FAIL 0 / WARN 3；`run_smoke.sh` ALL OK；`swiftc -parse` 19 文件 OK；`verify_all.sh` 全绿。
+
+---
+
+## 第九轮（03:40 之后，Windows lead 3 候选）
+
+详见 `docs/AUDIT_2026-12-21.md` 第五轮：1 成立（低概率）→ Tunnel 的共享 `ledger` 写入单独 30 秒节流（finder 独立 key 仍 10 秒；跨日/start/teardown 仍立即写），tick/recordHit/minuteRollover 的 persistState 改 force:false；2 不成立（Monitor writeFreshLedger 已清 ledger.finder；Tunnel 独立 key 无读取方）；3 不成立（catch 里已 refreshAuthorizationStatus）。
+
+文档：`docs/PROJECT_CHECK.md` 重新生成确认行数与最新代码一致。
+验证：`tools/check_project.py` PASS 97 / FAIL 0 / WARN 3；`run_smoke.sh` ALL OK；`swiftc -parse` 19 文件 OK；`verify_all.sh` 全绿。

@@ -374,7 +374,7 @@
 ### 52. [PASS] (E) TunnelExt NSExtensionPrincipalClass == $(PRODUCT_MODULE_NAME).PacketTunnelProvider 且源码存在 class PacketTunnelProvider
 
   - 实际 NSExtensionPrincipalClass: '$(PRODUCT_MODULE_NAME).PacketTunnelProvider'
-  - GuardIOS/Tunnel/TunnelProvider.swift:L198: final class PacketTunnelProvider: NEPacketTunnelProvider {
+  - GuardIOS/Tunnel/TunnelProvider.swift:L199: final class PacketTunnelProvider: NEPacketTunnelProvider {
 
 ### 53. [PASS] (E) TunnelExt NSExtensionAttributes.NEProviderClasses 键存在
 
@@ -576,7 +576,7 @@
 ### GuardIOS
 - 路径：GuardIOS/App
   - GuardIOS/App/AppGroupStore.swift（112 行）
-  - GuardIOS/App/AppModel.swift（730 行）
+  - GuardIOS/App/AppModel.swift（742 行）
   - GuardIOS/App/ContentView.swift（602 行）
   - GuardIOS/App/FinderModels.swift（63 行）
   - GuardIOS/App/GuardIOSApp.swift（61 行）
@@ -586,7 +586,7 @@
 
 ### MonitorExt
 - 路径：GuardIOS/Monitor
-  - GuardIOS/Monitor/DeviceActivityMonitorExtension.swift（411 行）
+  - GuardIOS/Monitor/DeviceActivityMonitorExtension.swift（413 行）
 
 ### ShieldExt
 - 路径：GuardIOS/Shield
@@ -595,7 +595,7 @@
 
 ### TunnelExt
 - 路径：GuardIOS/Tunnel
-  - GuardIOS/Tunnel/TunnelProvider.swift（1049 行）
+  - GuardIOS/Tunnel/TunnelProvider.swift（1065 行）
 
 ## 附录 B：Info.plist / entitlements 生成属性快照（来自 project.yml）
 
