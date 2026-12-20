@@ -45,3 +45,12 @@ ExportOptions.plist
 # Windows
 Thumbs.db
 desktop.ini
+# XcodeGen 生成的 Info.plist / entitlements（由 project.yml 生成，不入库）
+GuardIOS/App/Info.plist
+GuardIOS/App/GuardIOS.entitlements
+GuardIOS/Monitor/Info.plist
+GuardIOS/Monitor/MonitorExt.entitlements
+GuardIOS/Shield/Info.plist
+GuardIOS/Shield/ShieldExt.entitlements
+GuardIOS/Tunnel/Info.plist
+GuardIOS/Tunnel/TunnelExt.entitlements
