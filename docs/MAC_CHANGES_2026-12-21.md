@@ -180,3 +180,12 @@ C) 真机首跑问题（详见 `docs/AUDIT_2026-12-21.md` 第二轮）：
 
 详见 `docs/AUDIT_2026-12-21.md` 第六轮：1 不成立（无 iOS 16 不支持 API：`.banner/.list` iOS 14+、单参 onChange iOS 14+、NavigationStack iOS 16+；无 iOS 17+ 专属 API）；2 不成立（不需要改 Info.plist）；3 一致且无循环引用（Package.swift `.iOS(.v16)` == project.yml 16.0；`UNUserNotificationCenter.delegate` 是 weak，GuardAppDelegate 由 @UIApplicationDelegateAdaptor 持有）。
 - 文档：`docs/REAL_DEVICE_TEST_PLAN.md` 附 C 的「第 6/7 轮修复」段移除与 §6/§7 重复的前台通知/DNS 细节，改为交叉引用；补第 9 轮 ledger 30 秒节流说明；无代码改动。
+
+---
+
+## 最终自检（2026-12-21 04:00 之后，第 11 轮 / 收尾）
+
+- 文档一致性：`docs/AUDIT_2026-12-21.md` 第一轮「PASS 95 / WARN 5」标注为**当时值**（当前 PASS 97 / FAIL 0 / WARN 3）；`docs/MAC_CHANGES_2026-12-21.md` 各轮的 PASS 95 为历史记录，保留；`docs/PROJECT_CHECK.md` 已重新生成（PASS 97 / FAIL 0 / WARN 3，头部注明）；`docs/REAL_DEVICE_TEST_PLAN.md` 的 §6/§7 与附 C 交叉引用无重复、无冲突。
+- `MAC_PREP_REPORT.md` 顶部新增「最新状态」段：GitHub main = `ee08bf1`（CI run 50672200797 success；前序 `933ff58`/`968a733`/`c4475e1`/`3e8cbf4` 等 success）；本地 PASS 97 / FAIL 0 / WARN 3；冒烟 34 断言 ALL OK；`swiftc -parse` 19 OK；`verify_all.sh` 全绿；**Xcode 仍未安装、真机未签名/未联调**；§2/§3 中的 95/0/5 等标注为当时值并改写；删掉「ShieldExt FC 规则改 WARN」的错误描述（最终为 FAIL 口径 + 已删 ShieldAction 的 import FamilyControls）。
+- 最终验证：`tools/check_project.py` PASS 97 / FAIL 0 / WARN 3；`GuardCore/Scripts/run_smoke.sh` ALL OK；`swiftc -parse` 19 文件 OK；`scripts/mac/verify_all.sh` 全绿（含 ShieldExt excludes、主 App networkextension、无 `async(flags:)` 三项核对）。
+- 最终结论：**没有未修的静态阻塞项**；剩余阻塞只有 ① 装 Xcode 16.4（需登录 Apple ID）② 真机签名 + HANDOFF_MAC §4 十项联调（需付费 Apple Developer 账号 + iPhone）③ W1 抓包/校准（Windows 侧）。工作区状态：13 个修改文件 + 8 个未跟踪目录/文件（`GuardCore/Scripts/`、`MAC_PREP_REPORT.md`、`docs/APPLE_DEVELOPER_SETUP.md`、`docs/AUDIT_2026-12-21.md`、`docs/MAC_CHANGES_2026-12-21.md`、`docs/MAC_CHECKLIST_MAP.md`、`docs/REAL_DEVICE_TEST_PLAN.md`、`scripts/`）；未 fetch/pull/push。

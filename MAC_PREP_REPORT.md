@@ -2,6 +2,8 @@
 
 > 本文件由接手 agent 生成；**结论先行**：代码/工程定义可推进的部分已全部验证，
 > 剩余 2 件必须人手：① 装 Xcode 16.4（需登录 Apple ID）；② 真机签名与 §4 联调。
+>
+> **最新状态（2026-12-21 晚，第 10 轮之后）**：GitHub main = `ee08bf1`（CI run **50672200797 success**；前序 `933ff58` / `968a733` / `c4475e1` / `3e8cbf4` 等均 success）。本地 `tools/check_project.py` = **PASS 97 / FAIL 0 / WARN 3**；`GuardCore/Scripts/run_smoke.sh` = 34 条断言 ALL OK；`swiftc -parse` 19 文件 OK；`scripts/mac/verify_all.sh` 全绿。**Xcode 仍未安装（`/Applications/Xcode*.app` 不存在、无 `iphoneos` SDK）、真机未签名 / 未联调**——仍待用户装 Xcode 16.4。各轮修复记录见 `docs/MAC_CHANGES_2026-12-21.md`、`docs/AUDIT_2026-12-21.md`（第 1–6 轮审计）；首跑步骤见 `docs/REAL_DEVICE_TEST_PLAN.md`。下文 §1–§6 为 2026-12-21 首轮环境记录，其中数字为当时值（当前值见本段）。
 
 ## 1. 本机环境快照
 
@@ -18,7 +20,7 @@
 
 ## 2. `tools/check_project.py` 结果
 
-**当前：PASS 95 / FAIL 0 / WARN 5**（本机 CLT + 临时 PyYAML）。
+**当时（首轮）：PASS 95 / FAIL 0 / WARN 5；当前（第 10 轮后）：PASS 97 / FAIL 0 / WARN 3**（本机 CLT + 临时 PyYAML）。
 
 本轮对脚本/工程的调整（含 Windows lead 的指示）：
 
@@ -27,7 +29,7 @@
 3. **`tools/check_project.py` 兼容 `buildPhase: resources`**（lead 指示，a2c61fe 已合入 main）：`res_entries` 识别 sources 中 `buildPhase: resources` 的条目；sources 检查跳过资源条目——否则会对已合入的 project.yml 误报 2 个 FAIL。
 4. 其余：`docs/API_NOTES.md` 修正 ShieldActionDelegate 参数类型（Token 类型）与 `.onChange(of:)` 旧签名说明；`GuardIOS/Tunnel/TunnelProvider.swift` 两处 JSON 数字读取改 `NSNumber.doubleValue` 以兼容整数。
 
-> CI 状态：GitHub Actions 最新（`8442690` / `a2c61fe` / `8573cfd`）均 success。
+> CI 状态：当时为 `8442690` / `a2c61fe` / `8573cfd` 均 success；**最新为 `ee08bf1`（run 50672200797 success）**——见顶部「最新状态」。
 
 ## 3. 当前工作区状态（本轮改动，未提交；由 Windows lead 负责 push）
 
@@ -40,8 +42,8 @@
  M HANDOFF_MAC.md                              （日程描述 00:00–00:00 全天）
  M README.md                                   （同上）
  M project.yml                                 （ShieldExt excludes ShieldActionExtension.swift；主 App 加 networkextension entitlement）
- M tools/check_project.py                      （buildPhase resources 兼容；excludes 生效；ShieldExt FC 规则改 WARN）
-?? GuardCore/Scripts/                          （smoke_core_logic.swift + run_smoke.sh）
+ M tools/check_project.py                      （buildPhase resources 兼容；excludes 生效；ShieldExt 不应 import FamilyControls 规则保持 FAIL——最终版已删 ShieldActionExtension.swift 的 import FamilyControls）
+?? GuardCore/Scripts/                          （smoke_core_logic.swift + run_smoke.sh；当前 34 条断言）
 ?? MAC_PREP_REPORT.md
 ?? docs/APPLE_DEVELOPER_SETUP.md
 ?? docs/MAC_CHECKLIST_MAP.md
@@ -98,8 +100,8 @@ Xcode 只从 Apple 分发、**需要 Apple ID 登录**，命令行无法自动�
 - `scripts/mac/xcode_ready_check.sh`（与 CI 同款的无签名编译 + swift test）
 - `scripts/mac/xcode_setup_after_install.sh`（Xcode 装好后一条命令：检查/生成/编译/单测，可 `--with-team <TeamID>` 写 Team、`--open` 打开 Xcode）
 - `scripts/mac/verify_all.sh`（本地全量校验；CLT 环境也能跑，日志 `scripts/mac/verify_all.log`）
-- `GuardCore/Scripts/smoke_core_logic.swift` + `run_smoke.sh`（不依赖 XCTest 的 30 项核心逻辑冒烟，本机 CLT 已跑通）
-- 本轮验证：`bash scripts/mac/verify_all.sh` 全绿（check_project PASS 95/FAIL 0、xcodegen 生成、冒烟、19 个 Swift 文件 `swiftc -parse` 通过）；`swift test` 与 `xcodebuild` 仍需 Xcode。
+- `GuardCore/Scripts/smoke_core_logic.swift` + `run_smoke.sh`（不依赖 XCTest 的核心逻辑冒烟，当前 34 条断言，本机 CLT 已跑通）
+- 本轮验证（首轮）：`bash scripts/mac/verify_all.sh` 全绿（check_project 当时 PASS 95/FAIL 0、xcodegen 生成、冒烟、19 个 Swift 文件 `swiftc -parse` 通过）；当前为 PASS 97/FAIL 0/WARN 3、34 断言、verify_all 全绿；`swift test` 与 `xcodebuild` 仍需 Xcode。
 - `docs/MAC_CHECKLIST_MAP.md` 已补充：Stepper 可设任意整数、日程 00:00–00:00、主 App NetworkExtension entitlement 等审计发现的注意事项。
 - `docs/APPLE_DEVELOPER_SETUP.md`（Apple Developer 后台 4 个 App ID + App Group + Capability 逐项清单与常见签名报错对照）
 - `docs/MAC_CHECKLIST_MAP.md`（HANDOFF_MAC §4 的 10 项联调 → App 内入口 / App Group key / 预期 / Console 关键字）
