@@ -222,6 +222,7 @@ Xcode → Window → Devices and Simulators → 选 iPhone → 选 GuardIOS → 
 - App Group `ledger.finder`：`minutes` 增长（≈ 刷视频号的分钟数，DNS 级近似）、`bytes` = 命中视频号域名的 DNS 查询次数、`thresholdMode` = `meter`。
 - 报表页：视频号分钟 > 0；「视频号网络侧字节」> 0；规则模式 = 只计量。
 - 与人工记录的分钟误差 < 3 分钟（DNS 缓存会低估；已知局限见 README §8）。
+- （可选）域名清单热更新：设置页「视频号域名配置（可选远程更新）」填入 URL 并保存 → `finder_domains_remote_url` 写入 App Group；Tunnel 每 1 小时拉取，`ConfigStore.validate` 通过且版本号不降级才更新 `finder_domains_json`（Console 搜 `config reloaded vN`）。留空保存 = 移除该 key。
 
 **Console 关键字**
 - `GuardTunnel`（`tunnel started`、`config reloaded v1 quota=… mode=…`、`DNS upstream failed`、`stopTunnel reason`）
@@ -347,7 +348,7 @@ Xcode → Window → Devices and Simulators → 选 iPhone → 选 GuardIOS → 
 | 4 遮罩文案 | （无 key，看遮罩 UI） |
 | 5 日重置 | `last_interval_start`、`ledger`、`notified_*`（旧键被清） |
 | 6 80% 预警 | `threshold_events`（`shortVideo.warning`）、`events`（warning）、`notified_shortVideo.warning_<today>`、`pending_pushes` |
-| 7 隧道计量 | `tunnel_enabled`、`rule_mode`、`finder_domains_json`、`finder_active_minutes_today`、`finder_bytes_today`、`video_date`、`finder_ledger`、`ledger.finder` |
+| 7 隧道计量 | `tunnel_enabled`、`rule_mode`、`finder_domains_json`、`finder_domains_remote_url`（可选，设置页填）、`finder_active_minutes_today`、`finder_bytes_today`、`video_date`、`finder_ledger`、`ledger.finder` |
 | 8 超额拦截 | `rule_mode`、`quota_finder_minutes`、`events`（finder exceeded）、`pending_pushes` |
 | 9 推送 | `bark_key`、`ntfy_topic`、`wecom_key`、`ntfy_server`、`pending_pushes` |
 | 10 报表 | `ledger`、`events`、`threshold_events` |

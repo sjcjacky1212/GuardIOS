@@ -1,5 +1,7 @@
 # GuardIOS — XcodeGen 工程描述校验报告
 
+> 生成于 2026-12-21（Mac，`python3 tools/check_project.py --report docs/PROJECT_CHECK.md`）：**PASS 97 / FAIL 0 / WARN 3**（WARN：MonitorExt/ShieldExt/TunnelExt 未声明 resources ×3）。与 Windows 侧同一脚本输出一致（同 commit 同脚本）。
+
 - 校验脚本：tools/check_project.py（Windows 上运行；只做文本/结构解析，不调用 xcodegen 本体）
 - 校验对象：project.yml、GuardCore/Package.swift、config/finder_domains.json、.github/workflows/ios.yml、GuardIOS/{App,Monitor,Shield,Tunnel}/*.swift
 - 生成方式：python tools/check_project.py --report docs/PROJECT_CHECK.md
@@ -573,17 +575,17 @@
 ### GuardIOS
 - 路径：GuardIOS/App
   - GuardIOS/App/AppGroupStore.swift（112 行）
-  - GuardIOS/App/AppModel.swift（707 行）
-  - GuardIOS/App/ContentView.swift（574 行）
+  - GuardIOS/App/AppModel.swift（730 行）
+  - GuardIOS/App/ContentView.swift（602 行）
   - GuardIOS/App/FinderModels.swift（63 行）
-  - GuardIOS/App/GuardIOSApp.swift（51 行）
+  - GuardIOS/App/GuardIOSApp.swift（61 行）
   - GuardIOS/App/LedgerStore.swift（276 行）
   - GuardIOS/App/TunnelControl.swift（165 行）
 - 路径：config/finder_domains.json
 
 ### MonitorExt
 - 路径：GuardIOS/Monitor
-  - GuardIOS/Monitor/DeviceActivityMonitorExtension.swift（409 行）
+  - GuardIOS/Monitor/DeviceActivityMonitorExtension.swift（411 行）
 
 ### ShieldExt
 - 路径：GuardIOS/Shield
@@ -592,7 +594,7 @@
 
 ### TunnelExt
 - 路径：GuardIOS/Tunnel
-  - GuardIOS/Tunnel/TunnelProvider.swift（1044 行）
+  - GuardIOS/Tunnel/TunnelProvider.swift（1049 行）
 
 ## 附录 B：Info.plist / entitlements 生成属性快照（来自 project.yml）
 

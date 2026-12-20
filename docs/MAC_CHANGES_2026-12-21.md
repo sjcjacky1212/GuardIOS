@@ -123,3 +123,20 @@ B) 直接做：
 - 失败原因：`GuardIOS/Tunnel/TunnelProvider.swift:445` 的 `upstreamQueue.async(flags: .concurrent)` —— iOS SDK 的 `DispatchWorkItemFlags` 没有 `.concurrent` 成员（并发是 `DispatchQueue.Attributes` 的成员）。
 - Windows lead 已在 40a6ab8 修复为 `upstreamQueue.async { ... }`（`upstreamQueue` 本身是 `DispatchQueue(label:attributes: .concurrent)`，无需 flags）。Mac 工作区已同步为同一行（无 flags），并在 `scripts/mac/verify_all.sh` 增加回归检查：禁止 `DispatchQueue.async(flags:` 用法（忽略注释文本）。
 - 本地验证：`swiftc -typecheck` 复现 `type 'DispatchWorkItemFlags' has no member 'concurrent'`（CLT Swift 同一结论）；`swiftc -parse` 19 文件 OK；`check_project.py` PASS 97 / FAIL 0 / WARN 3；`run_smoke.sh` ALL OK；`verify_all.sh` 全绿。
+
+---
+
+## 第六轮（03:10 之后，Windows lead 任务 A/B/C）
+
+A) `docs/PROJECT_CHECK.md`：用 `python3 tools/check_project.py --report docs/PROJECT_CHECK.md` 重新生成（当前工作区，AppModel 730 行 / ContentView 601 行等行数为最新）；头部注明「生成于 2026-12-21（Mac）：PASS 97 / FAIL 0 / WARN 3」，与 Windows 侧同脚本同 commit 输出一致。
+
+B) `finderDomainsRemoteURL` 复核：`SharedKeys.finderDomainsRemoteURL = "finder_domains_remote_url"` 已定义（FinderModels.swift:55）；`AppModel.@Published var finderDomainsRemoteURL`（init 读 App Group）与 `saveFinderDomainsRemoteURL()`（trim/空=remove/仅 http(s) 且 host 非空）；`ContentView` SettingsTabView 现有 Section 内 `TextField(text: $model.finderDomainsRemoteURL)`（与 `$model.pushConfig.*` 同模式，`@Published String` Binding 在 SwiftUI 视图内可编译）；`onDisappear` 也保存。README §8「主 App 暂未提供」已改为「设置页视频号域名配置（可选远程更新）可填」；`docs/REAL_DEVICE_TEST_PLAN.md` §7 预期与附 A 键表补 `finder_domains_remote_url`。
+
+C) 真机首跑问题（详见 `docs/AUDIT_2026-12-21.md` 第二轮）：
+1. 通知 delegate 未设置 → App 在前台看不到本地通知：已修（`GuardAppDelegate` 实现 `UNUserNotificationCenterDelegate` + `willPresent` 返回 `.banner/.list/.sound/.badge`，`didFinishLaunching` 设 delegate）。
+2. Monitor 回调 `workQueue.async` 后立即返回 → 系统可能提前挂起扩展丢 work：改为 `workQueue.sync`。
+3. `readLoopActive` 使 `readPackets` 循环只读一次就停（上一轮引入的退化）：拆成 `startPacketLoop()`（启动，带 guard）+ `readPacketsOnce()`（回调里递归继续，不检查标志）。
+4. 管控 Tab 切回不刷新账本/事件：`onAppear` 每次刷新，`registerMonitoring` 仍仅首次。
+5. 路由/回包 10.8.0.1：静态核对回包构造/过滤/路由三者一致，**不成立**（真机按 §7 验证）。
+
+验证：`tools/check_project.py` PASS 97 / FAIL 0 / WARN 3；`run_smoke.sh` ALL OK（34 断言）；`swiftc -parse` 19 文件 OK；`verify_all.sh` 全绿。

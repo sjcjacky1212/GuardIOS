@@ -82,10 +82,12 @@ final class DeviceActivityMonitorExtension: DeviceActivityMonitor {
 
     // MARK: - DeviceActivityMonitor 回调
 
-    // 回调本身只把 work 投递到串行队列（快返回，避免系统超时）。
+    // 回调内用 workQueue.sync 串行执行 work，且在回调返回前完成：
+    // 若用 async 投递后立即返回，系统可能在 work 跑完前挂起/结束扩展进程（扩展生命周期规则），
+    // 导致 Shield/日志/通知丢失。sync 不会死锁：回调在系统线程，不在 workQueue 上。
 
     override func intervalDidStart(for activity: DeviceActivityName) {
-        Self.workQueue.async { [weak self] in self?.handleIntervalDidStart() }
+        Self.workQueue.sync { [weak self] in self?.handleIntervalDidStart() }
     }
 
     private func handleIntervalDidStart() {
@@ -103,14 +105,14 @@ final class DeviceActivityMonitorExtension: DeviceActivityMonitor {
     }
 
     override func intervalDidEnd(for activity: DeviceActivityName) {
-        Self.workQueue.async { [weak self] in
+        Self.workQueue.sync { [weak self] in
             self?.defaults.set(Date(), forKey: Keys.lastIntervalEnd)
         }
     }
 
     override func eventDidReachThreshold(_ event: DeviceActivityEvent.Name, activity: DeviceActivityName) {
         let raw = event.rawValue
-        Self.workQueue.async { [weak self] in self?.handleEventDidReachThreshold(raw: raw) }
+        Self.workQueue.sync { [weak self] in self?.handleEventDidReachThreshold(raw: raw) }
     }
 
     private func handleEventDidReachThreshold(raw: String) {
@@ -148,7 +150,7 @@ final class DeviceActivityMonitorExtension: DeviceActivityMonitor {
 
     override func eventWillReachThresholdWarning(_ event: DeviceActivityEvent.Name, activity: DeviceActivityName) {
         let raw = event.rawValue
-        Self.workQueue.async { [weak self] in self?.handleEventWillReachThresholdWarning(raw: raw) }
+        Self.workQueue.sync { [weak self] in self?.handleEventWillReachThresholdWarning(raw: raw) }
     }
 
     private func handleEventWillReachThresholdWarning(raw: String) {

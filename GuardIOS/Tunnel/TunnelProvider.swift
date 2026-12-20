@@ -352,12 +352,17 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
         // 防止重复启动：只有当前没有活跃循环时才读包（重连/路由变化时 startTunnel 会再次调用）。
         guard !readLoopActive else { return }
         readLoopActive = true
+        readPacketsOnce()
+    }
+
+    /// 发起一次 readPackets 等待；回调里处理完再继续读（循环保持 readLoopActive = true，直到 teardown）。
+    private func readPacketsOnce() {
         packetFlow.readPackets { [weak self] packets, protocols in
             guard let self = self else { return }
             self.netQueue.async {
                 guard self.running else { return }
                 self.handleInbound(packets: packets, protocols: protocols)
-                self.startPacketLoop()
+                self.readPacketsOnce()
             }
         }
     }

@@ -4,14 +4,24 @@ import UserNotifications
 
 /// SwiftUI App 的代理桥：SwiftUI 的 `App` 协议本身不提供 applicationDidBecomeActive，
 /// 必须通过 `@UIApplicationDelegateAdaptor` 挂一个 UIApplicationDelegate 才能收到。
-final class GuardAppDelegate: NSObject, UIApplicationDelegate {
+final class GuardAppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
     /// 由 GuardIOSApp 在 body 组装时注入，用于把「回到前台」事件转给 AppModel。
     var model: AppModel?
 
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         // 本地通知授权（Monitor/Tunnel 扩展用 UNUserNotificationCenter 发预警/到额/日报，需要主 App 先授权）
         UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) { _, _ in }
+        // 前台通知：不设 delegate 时 App 在前台系统默认不显示本地通知（预警/到额看不到）。
+        UNUserNotificationCenter.current().delegate = self
         return true
+    }
+
+    /// App 在前台时也把本地通知以横幅/列表/声音/角标呈现在屏幕上（否则联调时正在用 App 反而看不到通知）。
+    /// 部署目标 iOS 16 → `.banner`/`.list` 可用。
+    func userNotificationCenter(_ center: UNUserNotificationCenter,
+                                willPresent notification: UNNotification,
+                                withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
+        completionHandler([.banner, .list, .sound, .badge])
     }
 
     func applicationDidBecomeActive(_ application: UIApplication) {

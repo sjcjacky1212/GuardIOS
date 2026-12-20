@@ -123,12 +123,13 @@ struct ControlTabView: View {
                 }
             }
             .onAppear {
+                // 每次回到管控 Tab 都刷新展示状态（账本/事件可能已由扩展在两个 Tab 期间更新）；
+                // 监控注册只在首次 onAppear 做一次（避免 Tab 切换反复 stop/start）。
+                model.refreshAuthorizationStatus()
+                model.reloadLedger()
+                model.reloadEvents()
                 if !selectionLoaded {
                     selectionLoaded = true
-                    model.refreshAuthorizationStatus()
-                    model.reloadLedger()
-                    model.reloadEvents()
-                    // 若 App Group 里的监控注册日期不是今天，立即重新注册监控以驱动日重置。
                     Task { await model.registerMonitoring() }
                 }
             }
