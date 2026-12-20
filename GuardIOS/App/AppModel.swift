@@ -143,9 +143,10 @@ final class AppModel: ObservableObject, @unchecked Sendable {
         self.tunnel = TunnelControl.shared
         self.appGroupWarning = store.warning
 
-        // 授权状态
-        self.authorizationStatus = AuthorizationCenter.shared.authorizationStatus
-        if self.authorizationStatus != .approved {
+        // 授权状态（先用局部变量，避免在全部存储属性初始化前访问 self）
+        let initialAuthStatus = AuthorizationCenter.shared.authorizationStatus
+        self.authorizationStatus = initialAuthStatus
+        if initialAuthStatus != .approved {
             self.selectionWarning = "授权未通过：已选的应用凭证可能已失效，请重新授权后在选择器中重新勾选"
         } else {
             self.selectionWarning = nil
