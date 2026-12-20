@@ -1,7 +1,7 @@
 # GuardIOS 交接说明（给 Mac 上接手的 DSH）
 
 > 版本：2026-12-20 更新。本文写给「在另一台 Mac 上装了 DeepSeek Harness（DSH）的新 agent」——它没有本次会话的上下文，读完本文 + 仓库里的 README 就能接手。
-> 仓库：**https://github.com/sjcjacky1212/GuardIOS**（public，默认分支 `main`，最新 commit `ed86b2c`）
+> 仓库：**https://github.com/sjcjacky1212/GuardIOS**（public，默认分支 `main`，最新 commit `50d038f`）
 > 上一台 Windows 机器（下单账号 sjc，工作目录 `C:\Users\sjc\DSH20261213\GuardIOS`）上的工作到此结束：**W1 工具/初版清单、W2 GuardCore、W3 iOS 盲写源码 + XcodeGen 工程 + CI 全部完成，CI 已在 GitHub 上编译通过**。剩余全是 Mac 才能做的事：Xcode 真机签名、真机联调、W1 真机抓包定稿。
 
 ---
@@ -10,7 +10,7 @@
 
 | 项 | 状态 | 说明 |
 |---|---|---|
-| GitHub 仓库 | ✅ 已建并推送 | `sjcjacky1212/GuardIOS` public；最新 `main` = `ed86b2c` |
+| GitHub 仓库 | ✅ 已建并推送 | `sjcjacky1212/GuardIOS` public；最新 `main` = `50d038f` |
 | CI（`.github/workflows/ios.yml`） | ✅ 全绿（run 50602159115） | `build`（macos-15 + Xcode 16.4.0 + xcodegen 2.49.1 + xcodebuild `generic/platform=iOS` 无签名）✅；`core-tests`（`swift test`，54 tests 0 failures）✅ |
 | GuardCore（纯 Foundation SwiftPM 包） | ✅ 54 单测双平台全绿 | 模块：QuotaEngine、ActiveMinuteBucket、SNIParser、DNSParser、DomainMatcher+IPDomainMap、ConfigStore、PushPayload、PacketBuilder、GuardCoreResource |
 | iOS 源码（App + Monitor + Shield + Tunnel） | ✅ 通过 Xcode 16.4 / iOS 18.5 SDK **无签名编译** | 盲写阶段 CI 抓出的 5 类真实 API 差异已修（见 §6 历史） |
@@ -109,7 +109,7 @@ Xcode 里：
 | 项 | 值 |
 |---|---|
 | GitHub 仓库 | `https://github.com/sjcjacky1212/GuardIOS`（public，main） |
-| 最新已验证 commit | `ed86b2c`（CI run 50602159115 两个 job 均 success） |
+| 最新已验证 commit | `ed86b2c`（CI run 50602159115 两个 job 均 success）；其后仅新增 `HANDOFF_MAC.md` 与 `HANDOFF.md` 横幅（`50d038f`），不涉代码 |
 | 主 App | Bundle ID `com.sjcj.guard.GuardIOS`，SwiftUI，iOS 16+，仅 iPhone 竖屏 |
 | MonitorExt | `com.sjcj.guard.GuardIOS.MonitorExt`；NSExtensionPoint `com.apple.deviceactivity.monitor-extension`；principal `$(PRODUCT_MODULE_NAME).DeviceActivityMonitorExtension` |
 | ShieldExt | `com.sjcj.guard.GuardIOS.ShieldExt`；`com.apple.ManagedSettingsUI.shield-configuration-service`；principal `ShieldConfigurationExtension` |
