@@ -1,0 +1,116 @@
+# GuardIOS CI：在 GitHub 托管 macOS runner 上生成 Xcode 工程并做无签名编译；
+# 同时运行 GuardCore 的纯逻辑单元测试（swift test）。
+# runner 说明：默认 macos-15（Xcode 16.4 可通过 setup-xcode 选择）；若分钟数紧张可改用 macos-14。
+name: iOS Build
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build GuardIOS (unsigned)
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Select Xcode 16.4
+        uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: "16.4"
+
+      - name: Show toolchain
+        shell: bash
+        run: |
+          xcodebuild -version
+          swift --version
+          sw_vers
+
+      - name: Install XcodeGen
+        run: |
+          if ! command -v xcodegen >/dev/null 2>&1; then
+            brew install xcodegen
+          fi
+          xcodegen --version
+
+      - name: Generate Xcode project
+        run: xcodegen generate --spec project.yml
+
+      - name: Build app + extensions (unsigned)
+        id: build
+        shell: bash
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project GuardIOS.xcodeproj \
+            -scheme GuardIOS \
+            -configuration Debug \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build > xcodebuild.log 2>&1
+
+      - name: Show errors
+        if: always()
+        shell: bash
+        run: |
+          if [ -f xcodebuild.log ]; then
+            echo '::group::error lines'
+            grep -n -E '(^|: )(error|fatal error):|\*\* BUILD FAILED \*\*' xcodebuild.log || echo 'no error lines'
+            echo '::endgroup::'
+            echo '::group::warnings'
+            grep -n -E 'warning:' xcodebuild.log | head -n 200 || true
+            echo '::endgroup::'
+            echo '::group::tail'
+            tail -n 120 xcodebuild.log
+            echo '::endgroup::'
+          fi
+
+      - name: Upload build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: xcodebuild-log
+          path: |
+            xcodebuild.log
+            build/Logs/Build/*.xcactivitylog
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Fail on errors
+        if: steps.build.outcome == 'failure'
+        run: exit 1
+
+  core-tests:
+    name: GuardCore swift test
+    runs-on: macos-15
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: GuardCore
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Select Xcode 16.4
+        uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: "16.4"
+
+      - name: Show Swift version
+        run: swift --version
+
+      - name: Run package tests
+        run: swift test
