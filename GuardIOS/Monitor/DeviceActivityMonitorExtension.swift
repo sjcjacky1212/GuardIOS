@@ -378,6 +378,6 @@ final class DeviceActivityMonitorExtension: DeviceActivityMonitor {
     /// 跨进程通知（Darwin 通知中心），与主 App LedgerStore.postNotify 的通知名一致。
     private func postDarwin(_ name: String) {
         CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(),
-                                             name as CFString, nil, nil, true)
+                                             CFNotificationName(rawValue: name as CFString), nil, nil, true)
     }
 }

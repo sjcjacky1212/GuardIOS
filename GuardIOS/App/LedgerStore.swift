@@ -263,7 +263,7 @@ final class LedgerStore {
     /// Darwin 通知在 App 与各扩展之间广播（无需 App 正在前台）。
     static func darwinNotify(_ name: Notification.Name) {
         CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(),
-                                             name.rawValue as CFString,
+                                             CFNotificationName(rawValue: name.rawValue as CFString),
                                              nil, nil, true)
     }
 

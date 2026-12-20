@@ -124,7 +124,7 @@ private struct TunnelConfig {
 
 private func postDarwin(_ name: String) {
     CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(),
-                                         name as CFString, nil, nil, true)
+                                         CFNotificationName(rawValue: name as CFString), nil, nil, true)
 }
 
 // MARK: - 包级工具（纯函数已提取到 GuardCore：PacketTools / PacketParser / ParsedPacket，可在 Windows 单测）
@@ -334,10 +334,10 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
         ipv4.excludedRoutes = []
         settings.ipv4Settings = ipv4
         settings.mtu = 1500
-        // servers 只放 IPv4 虚拟 DNS；serverAddresses 追加一个 link-local IPv6 booster 地址：
-        // 系统在不会把 IPv6 查询路由进隧道时仍会走 IPv4 DNS，避免 AAAA 查询失败导致域名完全解析失败。
+        // 只配置 IPv4 虚拟 DNS 服务器（NEDNSSettings(servers:)）。
+        // 没有 IPv6 DNS（IPv6 查询不会被路由进本隧道）：若真机在 IPv6-only 网络上 DNS 异常，
+        // 需要给隧道补 NEIPv6Settings + IPv6 DNS 地址（M2 真机阶段验证）。
         let dns = NEDNSSettings(servers: ["10.8.0.1"])
-        dns.serverAddresses = ["10.8.0.1", "fe80::1"]
         dns.matchDomains = [""]
         settings.dnsSettings = dns
         return settings
