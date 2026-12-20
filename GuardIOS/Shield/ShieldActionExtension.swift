@@ -9,6 +9,7 @@
 
 import ManagedSettingsUI
 import ManagedSettings
+import FamilyControls
 import UIKit
 
 final class ShieldActionExtension: ShieldActionDelegate {
@@ -21,15 +22,15 @@ final class ShieldActionExtension: ShieldActionDelegate {
         return .close
     }
 
-    override func handle(action: ShieldAction, for application: Application, completionHandler: @escaping (ShieldActionResponse) -> Void) {
+    override func handle(action: ShieldAction, for application: ApplicationToken, completionHandler: @escaping (ShieldActionResponse) -> Void) {
         completionHandler(respond(action))
     }
 
-    override func handle(action: ShieldAction, for category: ActivityCategory, completionHandler: @escaping (ShieldActionResponse) -> Void) {
+    override func handle(action: ShieldAction, for category: ActivityCategoryToken, completionHandler: @escaping (ShieldActionResponse) -> Void) {
         completionHandler(respond(action))
     }
 
-    override func handle(action: ShieldAction, for webDomain: WebDomain, completionHandler: @escaping (ShieldActionResponse) -> Void) {
+    override func handle(action: ShieldAction, for webDomain: WebDomainToken, completionHandler: @escaping (ShieldActionResponse) -> Void) {
         completionHandler(respond(action))
     }
 }
