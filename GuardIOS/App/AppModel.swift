@@ -433,17 +433,46 @@ final class AppModel: ObservableObject, @unchecked Sendable {
         if !snap.1 { return }
         // 短视频/游戏的配额决定阈值事件；视频号配额只影响 Tunnel 读取的限额，不必重新注册监控。
         if category == .shortVideo || category == .games {
-            await registerMonitoring()
+            // Stepper 每步都会触发 onChange；防抖后只注册最后一次（step=1 时从 40 拖到 2 会触发约 38 次）。
+            scheduleMonitoringRefresh()
+        }
+    }
+
+    /// 防抖：500ms 内的多次配额变化只触发一次 registerMonitoring（最后一次生效）。
+    private var monitoringRefreshTask: Task<Void, Never>?
+
+    private func scheduleMonitoringRefresh() {
+        monitoringRefreshTask?.cancel()
+        monitoringRefreshTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 500_000_000)
+            guard !Task.isCancelled else { return }
+            await self?.registerMonitoring()
         }
     }
 
     // MARK: - 监控注册
+
+    /// 注册串行化：启动时 `.task` 与 `ControlTabView.onAppear`、Stepper 每改一次都会触发
+    /// `registerMonitoring()`；不加锁时两次调用可能交错成 stop A → stop B → start A → start B，
+    /// 极端情况下 leave 为「已 stop」。用尾随任务链保证每次调用按序执行。
+    private var monitoringRegistrationTask: Task<Void, Never>?
 
     /// 注册 DeviceActivity 每日日程 + 阈值事件。
     /// - 需要授权 approved；未授权时记录 monitoringError 并返回。
     /// - 先 stopMonitoring() 再 startMonitoring(.daily, ...)；selection 为空的事件跳过；
     ///   两个事件都为空时仍以空 events 字典注册日程，以驱动 Monitor 的 intervalDidStart 日重置。
     func registerMonitoring() async {
+        let previous = monitoringRegistrationTask
+        let task = Task { [weak self] in
+            await previous?.value
+            await self?.performRegisterMonitoring()
+        }
+        monitoringRegistrationTask = task
+        await task.value
+    }
+
+    /// 实际执行注册（只应由 registerMonitoring 的串行任务链调用）。
+    private func performRegisterMonitoring() async {
         let status = AuthorizationCenter.shared.authorizationStatus
         DispatchQueue.main.async { self.authorizationStatus = status }
         guard status == .approved else {

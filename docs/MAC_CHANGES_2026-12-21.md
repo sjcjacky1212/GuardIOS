@@ -55,3 +55,24 @@
 - Xcode 16.4 需用户登录 Apple ID 下载（App Store / developer.apple.com），见 `MAC_PREP_REPORT.md` §5。
 - W1 抓包工具（tshark/mitmdump）未装；按 HANDOFF 设计 W1 在 Windows 侧做。
 - `ledger` 并发读-改-写竞争、`finder_domains.json` 未校准、`tunnel_enabled` 只是期望值等已知设计限制（见 README §8 / 审计报告），本轮未改。
+---
+
+## 第二轮（真机首跑审视，2026-12-21 晚）
+
+lead 已将第一轮改动提交为 `b51f38d`（GitHub Actions run 50661488678 success）；本机未 fetch（会挂）。
+
+新增：
+- `docs/REAL_DEVICE_TEST_PLAN.md`：HANDOFF_MAC §4 十项联调的可执行版（操作 / 预期 App Group 值 / Console 关键字 / 通过判据 / 阻塞标记）。
+
+审视后修复（高置信度、影响真机首跑）：
+1. `GuardIOS/App/AppModel.swift` — `registerMonitoring()` 串行化（尾随任务链），避免启动时 `.task` 与 `ControlTabView.onAppear` 并发 `stopMonitoring()/startMonitoring()` 交错导致监控被清掉；`quotaEditingEnded` 的重新注册加 500ms 防抖（Stepper step=1 时拖动会触发几十次 `onChange`）。
+2. `GuardIOS/App/GuardIOSApp.swift` — `.task` 在 `bootstrapTunnel()` 后补调一次 `model.onSceneActive()`：首次启动时系统可能在 `appDelegate.model` 注入前就调了 `applicationDidBecomeActive`（`model` 为 nil），那次前台刷新（账本/事件/补报推送）会丢失。
+3. （上一轮已合入 b51f38d 的）ShieldExt excludes、主 App networkextension entitlement、日程 00:00–00:00、Stepper step=1 保持。
+
+审视中已核查、确认不是 bug 的点：
+- `TunnelProvider.handleDNSQuery` 的 `blockedUntil` 分支只对 2 分钟内被封过的域名生效（`blockedUntil` 只为被拦域名写入）。
+- `PushSender.send` 的完成回调在 `.main` 队列（`group.notify(queue: .main)`）。
+- `ShieldActionExtension.swift` 的三个 Token 类型属 ManagedSettings（`managedsettings/applicationtoken` 200 / `familycontrols/applicationtoken` 404），已 import ManagedSettings；脚本规则为 FAIL。
+- `NEDNSSettings(servers:)` + `matchDomains = [""]`（没有 serverAddresses 属性）。
+
+验证：`tools/check_project.py` PASS 95 / FAIL 0 / WARN 5；`xcodegen generate` OK；`swiftc -parse` 19 文件 OK；`GuardCore/Scripts/run_smoke.sh` ALL OK。

@@ -35,6 +35,9 @@ struct GuardIOSApp: App {
                         model.refreshAuthorizationStatus()
                     }
                     await model.bootstrapTunnel()
+                    // 首次启动时 applicationDidBecomeActive 可能早于 appDelegate.model 注入而丢掉，
+                    // 这里补一次前台刷新（幂等：授权态/隧道状态/账本/事件/补报推送）。
+                    await MainActor.run { model.onSceneActive() }
                     // 启动时若隧道为期望开启但系统未连接（如重启后），尝试重连。
                     let shouldReconnect = await MainActor.run { model.tunnelEnabled && !TunnelControl.isConnected(model.tunnelStatus) }
                     if shouldReconnect {
