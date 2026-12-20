@@ -44,8 +44,8 @@ targets:
     platform: iOS
     sources:
       - path: GuardIOS/App
-    resources:
       - path: config/finder_domains.json
+        buildPhase: resources
     info:
       path: GuardIOS/App/Info.plist
       properties:
