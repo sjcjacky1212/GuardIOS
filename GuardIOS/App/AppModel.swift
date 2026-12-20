@@ -81,7 +81,7 @@ final class PushSender {
 final class AppModel: ObservableObject, @unchecked Sendable {
 
     // MARK: 授权状态
-    @Published var authorizationStatus: AuthorizationCenter.AuthorizationStatus
+    @Published var authorizationStatus: AuthorizationStatus
     @Published var authorizationError: String?
     @Published var isRequestingAuthorization: Bool = false
 
@@ -622,7 +622,7 @@ final class AppModel: ObservableObject, @unchecked Sendable {
 
     // MARK: - 文案
 
-    static func authorizationText(_ status: AuthorizationCenter.AuthorizationStatus) -> String {
+    static func authorizationText(_ status: AuthorizationStatus) -> String {
         switch status {
         case .notDetermined: return "未授权"
         case .denied: return "已拒绝"
