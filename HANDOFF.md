@@ -1,4 +1,6 @@
 # GuardIOS 交接包：Windows → Mac
+> **2026-12-20 更新（重要）**：本文件是早期交接草稿；最新状态与 Mac 侧完整操作请看 **`HANDOFF_MAC.md`**。仓库已推送到 https://github.com/sjcjacky1212/GuardIOS（main，最新 ed86b2c），CI run 50602159115 已全绿（Build GuardIOS unsigned ✅ + GuardCore swift test 54 tests ✅）；本文第 0 节中“CI 未运行/未编译”的表述已过时。
+
 
 > 本文面向拿到这个目录的 Mac 侧同事。Windows 上完成了 W1（工具与初版域名清单）、W2（GuardCore 纯逻辑包 + 单测）、W3（4 个 target 源码盲写 + XcodeGen 工程定义 + CI 配置）；**iOS 侧的 Swift 代码从未在 Xcode 里编译过**，本文的编译、签名、真机联调步骤均尚未执行。请把每一步的结果（尤其是 CI 的编译结果）回填到本文件末尾的「执行记录」。
 
