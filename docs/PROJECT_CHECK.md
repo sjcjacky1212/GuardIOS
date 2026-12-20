@@ -1,6 +1,7 @@
 # GuardIOS — XcodeGen 工程描述校验报告
 
 > 生成于 2026-12-21（Mac，`python3 tools/check_project.py --report docs/PROJECT_CHECK.md`）：**PASS 97 / FAIL 0 / WARN 3**（WARN：MonitorExt/ShieldExt/TunnelExt 未声明 resources ×3）。与 Windows 侧同一脚本输出一致（同 commit 同脚本）。
+> 第 6/7 轮的行为修复（通知 delegate、Monitor `workQueue.sync`、Tunnel `readPacketsOnce` 循环、Tab 切回刷新、虚拟 DNS 10.8.0.2）不改 project.yml/entitlements，故本报告仍为 PASS 97 / FAIL 0 / WARN 3；详见 `docs/AUDIT_2026-12-21.md` 与 `docs/MAC_CHANGES_2026-12-21.md`。
 
 - 校验脚本：tools/check_project.py（Windows 上运行；只做文本/结构解析，不调用 xcodegen 本体）
 - 校验对象：project.yml、GuardCore/Package.swift、config/finder_domains.json、.github/workflows/ios.yml、GuardIOS/{App,Monitor,Shield,Tunnel}/*.swift

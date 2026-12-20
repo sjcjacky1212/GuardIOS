@@ -188,7 +188,7 @@ Xcode → Window → Devices and Simulators → 选 iPhone → 选 GuardIOS → 
 3. 看通知中心 / 锁屏通知。
 
 **预期**
-- 本地通知：标题 **「GuardApp 预警：已用 80%」**，正文形如「短视频今日额度已用 80%，即将上锁」。
+- 本地通知：标题 **「GuardApp 预警：短视频已用 80%」**（游戏事件为「GuardApp 预警：游戏已用 80%」；视频号为「GuardApp 预警：视频号已用 80%」），正文形如「短视频今日额度已用 80%，即将上锁」。**App 在前台也会弹出横幅**（主 App 已设 `UNUserNotificationCenterDelegate` 的 `willPresent` → `.banner/.list/.sound/.badge`，2026-12-21 第 6 轮修）。
 - App Group `threshold_events` 含 `{"event":"shortVideo.warning",...}`。
 - App Group `events` 含 `category:"shortVideo", level:"warning", message:"短视频已用 80%（约 8/10 分钟）"`（`QuotaEngine.warningMinutes = limit*4/5`）。
 - App Group `notified_shortVideo.warning_<today>` = `true`。
@@ -200,7 +200,7 @@ Xcode → Window → Devices and Simulators → 选 iPhone → 选 GuardIOS → 
 
 **通过判据**：通知出现；`events` 有 `warning`；此时 App 未被锁。
 
-**失败排查**：没有通知 → 看 设置→通知→使用管控 是否允许（通知权限只影响通知显示，不影响 `events`/`threshold_events` 写入）；先看 `events` 里是否有 `level:"warning"`、`notified_shortVideo.warning_<today>` 是否已为 true（当天发过则不再发）。专注模式/静音只影响响铃方式，不阻止通知写入通知中心（可在通知中心查看）。
+**失败排查**：没有通知 → 看 设置→通知→使用管控 是否允许（通知权限只影响通知显示，不影响 `events`/`threshold_events` 写入）；App 在前台仍不显示 → 确认 `GuardAppDelegate` 设了 `UNUserNotificationCenter.current().delegate`（第 6 轮修）；先看 `events` 里是否有 `level:"warning"`、`notified_shortVideo.warning_<today>` 是否已为 true（当天发过则不再发）。专注模式/静音只影响响铃方式，不阻止通知写入通知中心（可在通知中心查看）。
 
 **阻塞**：`[X]`
 
@@ -371,6 +371,12 @@ grep -E "Guard|GuardTunnel|DeviceActivity|ManagedSettings|Shield|push|NXDOMAIN|i
 - 额度 ≤ 0 = 不限。
 - `ledger` 由 Monitor 与 Tunnel 同时读-改-写存在并发覆盖（已知竞态，README §4.2）。
 - 扩展进程的通知权限与主 App 同属一个 App（App 级授权），但需真机确认（见 §6 失败排查）。
+- 2026-12-21 第 6/7 轮修复（已改，测试时按新行为预期）：
+  - **前台通知**：主 App 设了 `UNUserNotificationCenterDelegate`（`willPresent` → `.banner/.list/.sound/.badge`），App 在前台也会弹「GuardApp 预警/到额」横幅（不再被系统静默）。
+  - **Monitor 回调**：改用 `workQueue.sync` 串行执行（回调返回前完成），不再出现扩展被系统提前挂起导致 Shield/日志丢失。
+  - **Tunnel 读包循环**：`startPacketLoop()`（启动）+ `readPacketsOnce()`（继续）分离，`readLoopActive` 防止重复启动 —— 不会「只读一次就停」。
+  - **Tab 刷新**：从报表/设置切回管控 Tab 会刷新账本/事件（不再只在首次 onAppear 刷新）。
+  - **DNS 地址**：接口地址 `10.8.0.1/32`，虚拟 DNS `10.8.0.2`（`includedRoutes = 10.8.0.2/32`，`NEDNSSettings(servers: ["10.8.0.2"])`）—— 发往 `10.8.0.2` 的 DNS 查询应进入 `packetFlow`；`finder_bytes_today` 应随视频号访问增长。
 
 ## 附 D. 阻塞于 Xcode / 签名的项（当前 Mac 环境）
 

@@ -123,10 +123,10 @@ Xcode 里：
 
 ## 6. 已解决的历史问题（新 agent 须知，不要再踩）
 
-- 盲写阶段 CI 抓出并已修复（commit `8ad908c`→`ed86b2c`）：`CFNotificationCenterPostNotification` 需要 `CFNotificationName(rawValue:)`（Tunnel/LedgerStore/Monitor 三处）；`NEDNSSettings` 无 `serverAddresses` 属性（去掉 IPv6 booster，只留 `servers: ["10.8.0.1"]`）；`ShieldActionDelegate.handle` 参数是 `ApplicationToken`/`ActivityCategoryToken`/`WebDomainToken`；授权状态类型是 FamilyControls 顶层 `AuthorizationStatus`；`init` 中不要在全部属性初始化前读 `self.authorizationStatus`；Darwin 回调里用 `name.rawValue as String`。
+- 盲写阶段 CI 抓出并已修复（commit `8ad908c`→`ed86b2c`）：`CFNotificationCenterPostNotification` 需要 `CFNotificationName(rawValue:)`（Tunnel/LedgerStore/Monitor 三处）；`NEDNSSettings` 无 `serverAddresses` 属性（去掉 IPv6 booster，只留 `servers`；2026-12-21 起虚拟 DNS 地址为 `10.8.0.2`，接口地址 `10.8.0.1` 与之分开）；`ShieldActionDelegate.handle` 参数是 `ApplicationToken`/`ActivityCategoryToken`/`WebDomainToken`；授权状态类型是 FamilyControls 顶层 `AuthorizationStatus`；`init` 中不要在全部属性初始化前读 `self.authorizationStatus`；Darwin 回调里用 `name.rawValue as String`。
 - PAT 缺 `workflow` scope 时无法创建/更新 `.github/workflows/*`（GitHub 限制）；当初通过 Contents API 补上 workflow 文件。**若新 agent 需要改 CI 文件，请让用户给带 `workflow` scope 的 token，或在网页编辑。**
 - 0dcloud 代理在本机曾多次自动重连导致 GitHub 登录态失效；Mac 上如遇网络问题请确认代理/直连。CI 用的 runner 不受本机网络影响。
-- Tunnel 是 **DNS-only 隧道**（只把 10.8.0.1/32 的路由/DNS 引入，其它流量直连物理网络）：命中视频号域名→按 60s 桶记"活跃分钟"（每次查询 feed 1 字节、阈值 1 字节，即 DNS 级近似，非流量字节）；`rule_mode=block` 且额度>0 时超额回 NXDOMAIN；`meter` 只计量。局限：DNS 缓存低估、DoH/DoT/已缓存 IP 漏网、IPv6 未接管、QUIC 不经隧道——详见 `README.md` §8。这是已知设计，不是 bug。
+- Tunnel 是 **DNS-only 隧道**（接口地址 10.8.0.1/32、虚拟 DNS 10.8.0.2，只把 10.8.0.2/32 的路由/DNS 引入，其它流量直连物理网络）：命中视频号域名→按 60s 桶记"活跃分钟"（每次查询 feed 1 字节、阈值 1 字节，即 DNS 级近似，非流量字节）；`rule_mode=block` 且额度>0 时超额回 NXDOMAIN；`meter` 只计量。局限：DNS 缓存低估、DoH/DoT/已缓存 IP 漏网、IPv6 未接管、QUIC 不经隧道——详见 `README.md` §8。这是已知设计，不是 bug。
 - 规则：额度 ≤0 表示「不限」（App/Monitor/Tunnel 三处语义已统一）。
 - 证书/Team/描述文件问题不在代码里，在 §2 后台配置。
 

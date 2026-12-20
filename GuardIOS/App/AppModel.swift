@@ -263,11 +263,17 @@ final class AppModel: ObservableObject, @unchecked Sendable {
         sendCatchUpPushIfNeeded()
     }
 
+    /// 补报发送中标志（主线程读写；在途期间重复进入直接返回）。
+    private var catchUpPushInFlight = false
+
     /// 主 App 前台补报：仅当今天有超额事件且尚未补报过时才发送一条推送。
     /// - VPN 状态用 `tunnel.currentStatus()` 同步判断（不依赖可能过期的 @Published tunnelStatus）。
     /// - 发送失败时清除 `push_catchup_date` 标记，下次前台再试（避免失败后当天都不再补报）。
     /// - 只在回到前台时触发（applicationDidBecomeActive / 启动 .task），Tab 切换不会触发。
     private func sendCatchUpPushIfNeeded() {
+        // 前后台快速切换时 onSceneActive 可能被连续调用：除 push_catchup_date 外再加在途保护，
+        // 保证一次发送完成前不会再次发起（pushSender.send 本身无并发保护）。
+        if catchUpPushInFlight { return }
         let today = LedgerStore.todayKey()
         let exceededToday = recentEvents.filter { $0.date == today && $0.level == "exceeded" }
         guard !exceededToday.isEmpty else { return }
@@ -281,6 +287,7 @@ final class AppModel: ObservableObject, @unchecked Sendable {
         for e in exceededToday.prefix(5) { lines.append("· \(e.categoryTitle)：\(e.message)") }
         let bodyText = lines.joined(separator: "\n")
         let requests = PushPayload.requests(config: pushConfig, title: "GuardIOS 今日到额补报", body: bodyText)
+        catchUpPushInFlight = true
         pushSender.send(requests) { [weak self] success, failure, _ in
             // 结果只打印；用户可在“报表”页手动发送测试推送核对通道。
             print("[AppModel] catch-up push attempted: \(requests.count) channel(s), success=\(success) failure=\(failure)")
@@ -290,6 +297,7 @@ final class AppModel: ObservableObject, @unchecked Sendable {
                     self?.store.remove(forKey: markerKey)
                 }
             }
+            DispatchQueue.main.async { self?.catchUpPushInFlight = false }
         }
     }
 

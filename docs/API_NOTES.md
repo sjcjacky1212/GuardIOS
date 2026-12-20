@@ -146,12 +146,14 @@ import NetworkExtension
 class PacketTunnelProvider: NEPacketTunnelProvider {
     override func startTunnel(options: [String : NSObject]?, completionHandler: @escaping (Error?) -> Void) {
         let settings = NEPacketTunnelNetworkSettings(tunnelRemoteAddress: "127.0.0.1")
-        let ipv4 = NEIPv4Settings(addresses: ["10.8.0.1"], subnetMasks: ["255.255.255.0"])
-        ipv4.includedRoutes = [NEIPv4Route.default()]          // 0.0.0.0/0
-        ipv4.excludedRoutes = [NEIPv4Route(destinationAddress: "224.0.0.0", subnetMask: "240.0.0.0")]
+        // 注意：接口地址与虚拟 DNS 地址要分开（如接口 10.8.0.1、DNS 10.8.0.2），并把 DNS 地址路由进隧道；
+        // 若 DNS 服务器地址 == 接口自身地址，系统可能把包当作本地交付而不进入 packetFlow。
+        let ipv4 = NEIPv4Settings(addresses: ["10.8.0.1"], subnetMasks: ["255.255.255.255"])
+        ipv4.includedRoutes = [NEIPv4Route(destinationAddress: "10.8.0.2", subnetMask: "255.255.255.255")]
+        ipv4.excludedRoutes = []
         settings.ipv4Settings = ipv4
         settings.mtu = 1500
-        let dns = NEDNSSettings(servers: ["10.8.0.1"])
+        let dns = NEDNSSettings(servers: ["10.8.0.2"])
         dns.matchDomains = [""]                                 // 全部域名走隧道内 DNS
         settings.dnsSettings = dns
         setTunnelNetworkSettings(settings) { error in

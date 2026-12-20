@@ -2,11 +2,12 @@
 // GuardApp-iOS — NEPacketTunnelProvider 扩展（NetworkExtension，iOS 16+，盲写）
 //
 // 设计：DNS-only 半透明隧道（不接管普通流量、不做用户态 TCP 转发）。
-//   • 隧道路由只包含 10.8.0.1/32（虚拟 DNS）；ipv4Settings.addresses = ["10.8.0.1"]，
-//     subnetMasks = ["255.255.255.255"]；includedRoutes = [10.8.0.1/32]。
+//   • 隧道接口地址 ipv4Settings.addresses = ["10.8.0.1"]（/32）；虚拟 DNS 地址与接口地址分开
+//     （10.8.0.2）：includedRoutes = [10.8.0.2/32]。地址分开是为了避免系统把「发往接口自身地址」的包
+//     当作本地交付而不进入 packetFlow（那样 readPackets 收不到任何 DNS 查询）。
 //     其余流量的默认路由不受影响 → 系统照常走 Wi-Fi/蜂窝物理网络，聊天/支付/其他 App 正常。
-//   • dnsSettings = NEDNSSettings(servers: ["10.8.0.1"])，matchDomains = [""]：系统把所有 DNS
-//     查询（UDP 53）送到隧道内的 10.8.0.1；readPackets 只处理这类 IPv4/UDP 包，其它包一律忽略。
+//   • dnsSettings = NEDNSSettings(servers: ["10.8.0.2"])，matchDomains = [""]：系统把所有 DNS
+//     查询（UDP 53）送到隧道内的 10.8.0.2；readPackets 只处理这类 IPv4/UDP 包，其它包一律忽略。
 //   • 每个 DNS 查询：
 //       - DNSParser.parse 取问题域名（questions[0].name / questionName）；
 //       - 命中 DomainMatcher（App Group "finder_domains_json" → GuardConfig → DomainMatcher）：
@@ -37,7 +38,7 @@
 //      后台静默刷新会高估。M2 真机阶段再决定是否上全流量隧道 + 字节计量。
 //   2. 封禁是 DNS 层拦截（NXDOMAIN）：视频号 App 在额度用完后的新域名解析失败 → 加载失败；
 //      已缓存的 IP/已建立连接（或 IP 直连、DoH）无法靠 DNS 拦截 → 存在漏网。
-//   3. 隧道只含 IPv4 DNS（NEDNSSettings(servers: ["10.8.0.1"])，matchDomains = [""]；没有 IPv6 DNS/booster）；doH/DoT 的 App
+//   3. 隧道只含 IPv4 DNS（NEDNSSettings(servers: ["10.8.0.2"])，matchDomains = [""]；没有 IPv6 DNS/booster）；doH/DoT 的 App
 //      （如某些浏览器/系统私有 DNS）不会经过本隧道。
 //   4. 子域名/别名：DomainMatcher 覆盖 suffix 形式；CNAME 链命中亦计入。SNI 解析（SNIParser）在 DNS-only
 //      设计下没有全流量数据可解析，未接入（GuardCore.SNIParser 留给将来全流量版本）。
@@ -199,7 +200,10 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
 
     // MARK: 常量
 
-    private static let virtualDNS = [UInt8](arrayLiteral: 10, 8, 0, 1)
+    /// 虚拟 DNS 地址（与接口地址 10.8.0.1 分开，见 makeNetworkSettings 注释）。
+    private static let virtualDNS = [UInt8](arrayLiteral: 10, 8, 0, 2)
+    private static let virtualDNSString = "10.8.0.2"
+    private static let tunnelInterfaceAddress = "10.8.0.1"
     private static let maxPendingPushes = 50
     private static let maxEvents = 100
 
@@ -328,19 +332,22 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
         }
     }
 
-    // MARK: - 隧道参数（DNS-only：只把 10.8.0.1/32 路由进隧道）
+    // MARK: - 隧道参数（DNS-only：只把虚拟 DNS 10.8.0.2/32 路由进隧道）
 
     private func makeNetworkSettings() -> NEPacketTunnelNetworkSettings {
         let settings = NEPacketTunnelNetworkSettings(tunnelRemoteAddress: "127.0.0.1")
-        let ipv4 = NEIPv4Settings(addresses: ["10.8.0.1"], subnetMasks: ["255.255.255.255"])
-        ipv4.includedRoutes = [NEIPv4Route(destinationAddress: "10.8.0.1", subnetMask: "255.255.255.255")]
+        // 接口地址（10.8.0.1）与 DNS 服务器地址（10.8.0.2）必须不同：
+        // 发往「本机接口自身地址」的包会被网络栈当作本地交付（loopback）而不进入 packetFlow，
+        // 若 DNS 服务器地址 == 接口地址，隧道将收不到任何 DNS 查询（整条视频号功能失效）。
+        let ipv4 = NEIPv4Settings(addresses: [PacketTunnelProvider.tunnelInterfaceAddress], subnetMasks: ["255.255.255.255"])
+        ipv4.includedRoutes = [NEIPv4Route(destinationAddress: PacketTunnelProvider.virtualDNSString, subnetMask: "255.255.255.255")]
         ipv4.excludedRoutes = []
         settings.ipv4Settings = ipv4
         settings.mtu = 1500
         // 只配置 IPv4 虚拟 DNS 服务器（NEDNSSettings(servers:)）。
         // 没有 IPv6 DNS（IPv6 查询不会被路由进本隧道）：若真机在 IPv6-only 网络上 DNS 异常，
         // 需要给隧道补 NEIPv6Settings + IPv6 DNS 地址（M2 真机阶段验证）。
-        let dns = NEDNSSettings(servers: ["10.8.0.1"])
+        let dns = NEDNSSettings(servers: [PacketTunnelProvider.virtualDNSString])
         dns.matchDomains = [""]
         settings.dnsSettings = dns
         return settings
@@ -415,7 +422,7 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
         persistState(now: Date(), force: true)
     }
 
-    // MARK: - 入站包（DNS-only 隧道：只处理去往 10.8.0.1:53 的 IPv4/UDP DNS 查询）
+    // MARK: - 入站包（DNS-only 隧道：只处理去往 10.8.0.2:53 的 IPv4/UDP DNS 查询）
 
     private func handleInbound(packets: [Data], protocols: [NSNumber]) {
         var replies: [Data] = []
@@ -426,7 +433,7 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
             }
             guard let parsed = PacketParser.parse(data) else { continue }
             guard parsed.proto == 17, parsed.dstIP == PacketTunnelProvider.virtualDNS, parsed.dstPort == 53 else {
-                // 非 DNS 查询（正常不会进来：隧道只包含 10.8.0.1/32 路由）直接丢弃。
+                // 非 DNS 查询（正常不会进来：隧道只包含 10.8.0.2/32 路由）直接丢弃。
                 continue
             }
             guard !parsed.payload.isEmpty else { continue }
@@ -447,8 +454,7 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
     /// 在并发队列上向上游转发查询（阻塞 poll 不占用 netQueue；并发以免慢查询排队），完成后回到 netQueue 记录/回注。
     private func forwardUpstream(_ parsed: ParsedPacket, queryHit: Bool, normalized: String, now: Date) {
         let query = Data(parsed.payload)
-        // upstreamQueue 本身是 concurrent 队列（Attributes .concurrent）；不要写 async(flags: .concurrent)（DispatchWorkItemFlags 无该成员）。
-        upstreamQueue.async { [weak self] in
+        upstreamQueue.async { [weak self] in  // upstreamQueue 本身是 concurrent 队列（Attributes .concurrent），不能用 async(flags:)（DispatchWorkItemFlags 无 .concurrent）
             guard let self = self else { return }
             guard let upstream = DNSUpstream.query(parsed.payload) else {
                 tunnelLog("DNS upstream failed for \(normalized)")

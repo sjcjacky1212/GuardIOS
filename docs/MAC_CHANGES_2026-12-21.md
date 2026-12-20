@@ -140,3 +140,17 @@ C) 真机首跑问题（详见 `docs/AUDIT_2026-12-21.md` 第二轮）：
 5. 路由/回包 10.8.0.1：静态核对回包构造/过滤/路由三者一致，**不成立**（真机按 §7 验证）。
 
 验证：`tools/check_project.py` PASS 97 / FAIL 0 / WARN 3；`run_smoke.sh` ALL OK（34 断言）；`swiftc -parse` 19 文件 OK；`verify_all.sh` 全绿。
+
+---
+
+## 第七轮（03:20 之后，Windows lead 4 候选）
+
+详见 `docs/AUDIT_2026-12-21.md` 第三轮。结论：1 成立（已改）、2 不成立、3 不成立（加了防御性 in-flight 保护）、4 不成立（安全）。
+
+代码改动：
+- `GuardIOS/Tunnel/TunnelProvider.swift`：接口地址 `10.8.0.1/32` 与虚拟 DNS 地址分开 → `virtualDNS = 10.8.0.2`、`includedRoutes = 10.8.0.2/32`、`NEDNSSettings(servers: ["10.8.0.2"])`、`handleInbound` 按 10.8.0.2 匹配（避免发往接口自身地址的包被本地交付 → 隧道收不到 DNS 查询）；回包 srcIP 用 `parsed.dstIP`（10.8.0.2）不变。
+- `GuardIOS/App/AppModel.swift`：`sendCatchUpPushIfNeeded` 增加 `catchUpPushInFlight` 在途保护（防未来异步调用重复；主线程读写，完成回调复位）。
+
+文档同步：README §3.5/§8.4、docs/API_NOTES.md §5、HANDOFF_MAC.md §6（DNS 10.8.0.2/路由 10.8.0.2/32）；REAL_DEVICE_TEST_PLAN 同步 80% 标题「GuardApp 预警：短视频已用 80%」、前台通知 delegate、Monitor sync、readPackets 循环、Tab 刷新、DNS 地址；MAC_CHECKLIST_MAP 同步 80% 标题；PROJECT_CHECK.md 头部加第 6/7 轮说明。
+
+验证：`tools/check_project.py` PASS 97 / FAIL 0 / WARN 3；`run_smoke.sh` ALL OK（34 断言）；`swiftc -parse` 19 文件 OK；`verify_all.sh` 全绿。
