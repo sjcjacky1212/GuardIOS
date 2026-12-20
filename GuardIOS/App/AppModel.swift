@@ -25,9 +25,12 @@ extension DeviceActivityEvent.Name {
 /// 用 GuardCore 生成的 PushRequest 列表，通过 URLSession.dataTask 发送（主 App 内 URLSession 可用）。
 /// 真机上主 App 打开/回到前台时可发推送补报（VPN 未启用时 Tunnel 进程无法推送的降级路径）。
 final class PushSender {
-    private var tasks: [URLSessionDataTask] = []
+    // 注：不保留 URLSessionDataTask 引用（原先的 `tasks` 数组只 append/removeAll、没有 cancel 等用途，
+    // 且两次 send 共用同一数组会在 group.notify 时互相清空）。任务交由 URLSession.shared 持有直到完成；
+    // 成功/失败数在锁内更新，group.notify(queue: .main) 在全部 leave 之后才读，无数据竞争。
 
     /// 逐个发送请求，全部完成后回到主线程回调；返回 (成功数, 失败数, 失败摘要)。
+    /// 目前调用方都在主线程（sendTestPush / sendCatchUpPushIfNeeded），各有 in-flight 保护可防止重复发送。
     func send(_ requests: [PushRequest], completion: @escaping (Int, Int, String) -> Void) {
         guard !requests.isEmpty else {
             DispatchQueue.main.async { completion(0, 0, "未配置任何推送通道") }
@@ -62,12 +65,10 @@ final class PushSender {
                 lock.unlock()
                 group.leave()
             }
-            tasks.append(task)
             task.resume()
         }
 
-        group.notify(queue: .main) { [weak self] in
-            self?.tasks.removeAll()
+        group.notify(queue: .main) {
             let detail = errors.joined(separator: "；")
             completion(success, failure, detail)
         }
@@ -508,6 +509,8 @@ final class AppModel: ObservableObject, @unchecked Sendable {
         DispatchQueue.main.async { self.authorizationStatus = status }
         guard status == .approved else {
             // 撤销授权后 token 全部失效，但旧日程仍可能触发扩展回调 → 主动停止监控。
+            // 无参 stopMonitoring() = 停止本 App 的全部 DeviceActivity 活动：目前只有 `daily` 一个；
+            // 若以后新增活动名，应改为 stopMonitoring([.daily])，避免误停新活动。
             center.stopMonitoring()
             DispatchQueue.main.async {
                 self.monitoringRegistered = false
@@ -553,6 +556,7 @@ final class AppModel: ObservableObject, @unchecked Sendable {
         )
 
         do {
+            // 无参 stopMonitoring() 会停掉本 App 全部活动；当前只有 `daily`（若新增其它活动需改为 stopMonitoring([.daily])）。
             center.stopMonitoring()
             try center.startMonitoring(.daily, during: schedule, events: events)
             DispatchQueue.main.async {

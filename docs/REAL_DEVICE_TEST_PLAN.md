@@ -214,6 +214,16 @@ Xcode → Window → Devices and Simulators → 选 iPhone → 选 GuardIOS → 
 3. 关闭 Wi-Fi（用蜂窝）→ 微信 → 视频号 → 刷 3–5 分钟。
 4. 回 App → 「报表」页看「视频号」分钟与「视频号网络侧字节」。
 
+**隧道参数（代码 `makeNetworkSettings`，2026-12-21 第 7 轮起）**
+- 接口地址 `NEIPv4Settings(addresses: ["10.8.0.1"], subnetMasks: ["255.255.255.255"])`
+- 虚拟 DNS `10.8.0.2`；`includedRoutes = [10.8.0.2/32]`；`NEDNSSettings(servers: ["10.8.0.2"])` + `matchDomains = [""]`（所有域名交给隧道内 DNS）
+- 接口地址与 DNS 地址**分开**：发往 `10.8.0.2` 的 UDP 53 应进入 `packetFlow`（`handleInbound` 只接受 `dstIP == 10.8.0.2 && dstPort == 53 && proto == UDP`）。
+
+**验证「DNS 真的走隧道」**（VPN 已连接时）
+- 用 `nslookup`（App Store 的 Network Analyzer 等 DNS 工具）查询 `finder.video.qq.com` 或 `channels.weixin.qq.com`：应返回解析结果（说明查询经 `10.8.0.2` 隧道内 DNS 转发到了上游），同时 App Group `finder_bytes_today` / `ledger.finder.bytes` +1、`finder_active_minutes_today` 的当前分钟桶被计入。
+- 也可以在浏览器访问任一网站：能打开说明 DNS 正常（但这一条**不能单独证明**走的是隧道，需配合 `finder_bytes_today` 增加或 Console `GuardTunnel` 日志）。
+- 若 `finder_bytes_today` 恒为 0：先确认 VPN 已连接；再看 Console `GuardTunnel` 有无 `tunnel started` / `DNS upstream failed`；再检查域名是否命中（`finder_domains_json`），最后检查 `makeNetworkSettings` 的 `includedRoutes` 是否仍为 `10.8.0.2/32`。
+
 **预期**
 - VPN 状态：`已连接`（`NEVPNStatus.connected`）。
 - App Group `tunnel_enabled` = `true`；`rule_mode` = 当前模式（默认 `meter`）。

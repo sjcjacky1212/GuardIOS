@@ -154,3 +154,13 @@ C) 真机首跑问题（详见 `docs/AUDIT_2026-12-21.md` 第二轮）：
 文档同步：README §3.5/§8.4、docs/API_NOTES.md §5、HANDOFF_MAC.md §6（DNS 10.8.0.2/路由 10.8.0.2/32）；REAL_DEVICE_TEST_PLAN 同步 80% 标题「GuardApp 预警：短视频已用 80%」、前台通知 delegate、Monitor sync、readPackets 循环、Tab 刷新、DNS 地址；MAC_CHECKLIST_MAP 同步 80% 标题；PROJECT_CHECK.md 头部加第 6/7 轮说明。
 
 验证：`tools/check_project.py` PASS 97 / FAIL 0 / WARN 3；`run_smoke.sh` ALL OK（34 断言）；`swiftc -parse` 19 文件 OK；`verify_all.sh` 全绿。
+
+---
+
+## 第八轮（03:30 之后，Windows lead 3 候选）
+
+详见 `docs/AUDIT_2026-12-21.md` 第四轮：1 不成立（每个 key 单次读改写，不合并；加注释说明）；2 成立（只加注释说明 stopMonitoring 无参语义，当前仅 daily）；3 不成立（无数据竞争；顺手删除 PushSender 中无用途、会被两组 send 共用清空的 `tasks` 数组）。
+
+文档：`docs/REAL_DEVICE_TEST_PLAN.md` §7 增加「隧道参数」（接口 10.8.0.1/32、虚拟 DNS 10.8.0.2、includedRoutes 10.8.0.2/32、NEDNSSettings servers 10.8.0.2 matchDomains [""]）与「验证 DNS 走隧道」（nslookup finder.video.qq.com + finder_bytes_today 增长；浏览器仅辅助不能单独证明；排查顺序）；`README.md` §8.3 同步一句验证方式。
+
+验证：`tools/check_project.py` PASS 97 / FAIL 0 / WARN 3；`run_smoke.sh` ALL OK；`swiftc -parse` 19 文件 OK；`verify_all.sh` 全绿。

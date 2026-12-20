@@ -121,6 +121,8 @@ final class DeviceActivityMonitorExtension: DeviceActivityMonitor {
 
         // 1) 上锁（每次到达都幂等重写）。
         lock(rawEvent: raw)
+        // 注：本次回调里 ledger / threshold_events / events / pending_pushes 每个 key 各只读-改-写一次
+        // （几百字节 JSON + UserDefaults 同步写，无网络 IO，总耗时远低于扩展看门狗），无需合并读改写。
 
         // 2) 阈值日志（JSON 数组追加；有上限）。
         appendThresholdLog(rawEvent: raw, at: now, date: today)
