@@ -4,7 +4,7 @@
 - 校验对象：project.yml、GuardCore/Package.swift、config/finder_domains.json、.github/workflows/ios.yml、GuardIOS/{App,Monitor,Shield,Tunnel}/*.swift
 - 生成方式：python tools/check_project.py --report docs/PROJECT_CHECK.md
 
-**汇总：PASS 94 / FAIL 0 / WARN 5**
+**汇总：PASS 97 / FAIL 0 / WARN 3**
 
 | 编号 | 分组 | 检查项 | 结论 |
 |---|---|---|---|
@@ -50,7 +50,7 @@
 | 40 | D | MonitorExt entitlements 属性 | **PASS** |
 | 41 | D | TunnelExt entitlements 属性 | **PASS** |
 | 42 | D | ShieldExt entitlements 属性 | **PASS** |
-| 43 | D | GuardIOS NetworkExtension 使用 ↔ entitlement 一致 | **WARN** |
+| 43 | D | GuardIOS NetworkExtension 使用 ↔ entitlement 一致 | **PASS** |
 | 44 | D | MonitorExt NetworkExtension 使用 ↔ entitlement 一致 | **PASS** |
 | 45 | D | ShieldExt NetworkExtension 使用 ↔ entitlement 一致 | **PASS** |
 | 46 | D | TunnelExt NetworkExtension 使用 ↔ entitlement 一致 | **PASS** |
@@ -85,28 +85,29 @@
 | 75 | G | MonitorExt 内 .swift 文件名不重复（同 target 编译时文件级符号易冲突） | **PASS** |
 | 76 | G | ShieldExt 内 .swift 文件名不重复（同 target 编译时文件级符号易冲突） | **PASS** |
 | 77 | G | TunnelExt 内 .swift 文件名不重复（同 target 编译时文件级符号易冲突） | **PASS** |
-| 78 | G | ShieldExt 多个类：仅 Info 指定的 principal class 生效；其余类不参与 NSExtension 挂载 | **WARN** |
+| 78 | G | ShieldExt 仅一个类 | **PASS** |
 | 79 | G | ShieldExt 未 import FamilyControls | **PASS** |
 | 80 | G | TunnelExt 未 import FamilyControls | **PASS** |
-| 81 | G | GuardIOS import FamilyControls ↔ family-controls entitlement 一致 | **PASS** |
-| 82 | G | MonitorExt import FamilyControls ↔ family-controls entitlement 一致 | **PASS** |
-| 83 | G | GuardIOS Info.plist 含 NSLocalNetworkUsageDescription | **PASS** |
-| 84 | G | 主 App 源码未用到 Bonjour/NWBrowser 等本地网络 API | **PASS** |
-| 85 | G | MonitorExt principal class 带 $(PRODUCT_MODULE_NAME) 前缀 | **PASS** |
-| 86 | G | ShieldExt principal class 带 $(PRODUCT_MODULE_NAME) 前缀 | **PASS** |
-| 87 | G | TunnelExt principal class 带 $(PRODUCT_MODULE_NAME) 前缀 | **PASS** |
-| 88 | G | GuardIOS.sources 目录内文件后缀均为源码/资源类型 | **PASS** |
-| 89 | G | MonitorExt.sources 目录内文件后缀均为源码/资源类型 | **PASS** |
-| 90 | G | ShieldExt.sources 目录内文件后缀均为源码/资源类型 | **PASS** |
-| 91 | G | TunnelExt.sources 目录内文件后缀均为源码/资源类型 | **PASS** |
-| 92 | G | GuardIOS 有 SwiftUI/UIApplicationDelegate 入口 | **PASS** |
-| 93 | G | MonitorExt 不应有 @main（扩展入口由 NSExtension 提供） | **PASS** |
-| 94 | G | ShieldExt 不应有 @main（扩展入口由 NSExtension 提供） | **PASS** |
-| 95 | G | TunnelExt 不应有 @main（扩展入口由 NSExtension 提供） | **PASS** |
-| 96 | G | project settings.base 含 SWIFT_VERSION | **PASS** |
-| 97 | G | project settings.base 含 IPHONEOS_DEPLOYMENT_TARGET | **PASS** |
-| 98 | G | project settings.base 含 TARGETED_DEVICE_FAMILY | **PASS** |
-| 99 | G | Package.swift target GuardCore path Sources/GuardCore 存在 | **PASS** |
+| 81 | G | ShieldActionExtension.swift 未 import FamilyControls 且未编入 ShieldExt（excludes） | **PASS** |
+| 82 | G | GuardIOS import FamilyControls ↔ family-controls entitlement 一致 | **PASS** |
+| 83 | G | MonitorExt import FamilyControls ↔ family-controls entitlement 一致 | **PASS** |
+| 84 | G | GuardIOS Info.plist 含 NSLocalNetworkUsageDescription | **PASS** |
+| 85 | G | 主 App 源码未用到 Bonjour/NWBrowser 等本地网络 API | **PASS** |
+| 86 | G | MonitorExt principal class 带 $(PRODUCT_MODULE_NAME) 前缀 | **PASS** |
+| 87 | G | ShieldExt principal class 带 $(PRODUCT_MODULE_NAME) 前缀 | **PASS** |
+| 88 | G | TunnelExt principal class 带 $(PRODUCT_MODULE_NAME) 前缀 | **PASS** |
+| 89 | G | GuardIOS.sources 目录内文件后缀均为源码/资源类型 | **PASS** |
+| 90 | G | MonitorExt.sources 目录内文件后缀均为源码/资源类型 | **PASS** |
+| 91 | G | ShieldExt.sources 目录内文件后缀均为源码/资源类型 | **PASS** |
+| 92 | G | TunnelExt.sources 目录内文件后缀均为源码/资源类型 | **PASS** |
+| 93 | G | GuardIOS 有 SwiftUI/UIApplicationDelegate 入口 | **PASS** |
+| 94 | G | MonitorExt 不应有 @main（扩展入口由 NSExtension 提供） | **PASS** |
+| 95 | G | ShieldExt 不应有 @main（扩展入口由 NSExtension 提供） | **PASS** |
+| 96 | G | TunnelExt 不应有 @main（扩展入口由 NSExtension 提供） | **PASS** |
+| 97 | G | project settings.base 含 SWIFT_VERSION | **PASS** |
+| 98 | G | project settings.base 含 IPHONEOS_DEPLOYMENT_TARGET | **PASS** |
+| 99 | G | project settings.base 含 TARGETED_DEVICE_FAMILY | **PASS** |
+| 100 | G | Package.swift target GuardCore path Sources/GuardCore 存在 | **PASS** |
 
 ## FAIL 项
 
@@ -120,19 +121,6 @@
   - 未声明 resources（若该 target 不需要资源可忽略）
 - (B) TunnelExt.resources 路径存在
   - 未声明 resources（若该 target 不需要资源可忽略）
-- (D) GuardIOS NetworkExtension 使用 ↔ entitlement 一致
-  - 源码 import NetworkExtension，但 entitlements 无 com.apple.developer.networking.networkextension（如只用 NETunnelProviderManager 类 API 则不需要）
-- (G) ShieldExt 多个类：仅 Info 指定的 principal class 生效；其余类不参与 NSExtension 挂载
-  - ShieldExt 源码中的类：
-  - GuardIOS/Shield/ShieldActionExtension.swift :: class ShieldActionExtension
-  - GuardIOS/Shield/ShieldConfigurationExtension.swift :: class ShieldConfigurationExtension
-  - Info 指定 principal class: ShieldConfigurationExtension
-  - 未挂载的类：
-  - - GuardIOS/Shield/ShieldActionExtension.swift :: class ShieldActionExtension
-  - 结论：ShieldActionExtension 会作为普通类型编进 target（能编译），但不会被系统当 principal 调用；
-  - 其唯一作用被浪费，且若日后误改 Info 为它会导致 ShieldConfiguration 失效。
-  - 若要启用 ShieldAction 需新建独立 app-extension target（point: com.apple.ManagedSettings.shield-action-service）；
-  - 否则建议在 ShieldExt.sources 中对 ShieldActionExtension.swift 加 excludes，减少无效编译单元。
 
 ## 详细证据（逐条）
 
@@ -187,7 +175,7 @@
 ### 10. [PASS] (B) ShieldExt.sources 路径存在且非空（.swift 清单）
 
   - sources 路径 GuardIOS/Shield 存在；.swift 2 个
-    - GuardIOS/Shield/ShieldActionExtension.swift
+  - excludes: ['ShieldActionExtension.swift']
     - GuardIOS/Shield/ShieldConfigurationExtension.swift
 
 ### 11. [PASS] (B) TunnelExt.sources 路径存在且非空（.swift 清单）
@@ -288,26 +276,26 @@
 
 ### 33. [PASS] (D) GuardIOS INFOPLIST_FILE/CODE_SIGN_ENTITLEMENTS 与 info/entitlements.path 一致（生成物路径自洽）
 
-  - INFOPLIST_FILE=GuardIOS/App/Info.plist（由 XcodeGen 生成，仓库中无此文件属正常）
-  - CODE_SIGN_ENTITLEMENTS=GuardIOS/App/GuardIOS.entitlements（由 XcodeGen 生成，仓库中无此文件属正常）
+  - INFOPLIST_FILE=GuardIOS/App/Info.plist（仓库中已有手写文件！会与生成物冲突）
+  - CODE_SIGN_ENTITLEMENTS=GuardIOS/App/GuardIOS.entitlements（仓库中已有手写文件！会与生成物冲突）
   - info.path=GuardIOS/App/Info.plist；entitlements.path=GuardIOS/App/GuardIOS.entitlements（由 XcodeGen 生成）
 
 ### 34. [PASS] (D) MonitorExt INFOPLIST_FILE/CODE_SIGN_ENTITLEMENTS 与 info/entitlements.path 一致（生成物路径自洽）
 
-  - INFOPLIST_FILE=GuardIOS/Monitor/Info.plist（由 XcodeGen 生成，仓库中无此文件属正常）
-  - CODE_SIGN_ENTITLEMENTS=GuardIOS/Monitor/MonitorExt.entitlements（由 XcodeGen 生成，仓库中无此文件属正常）
+  - INFOPLIST_FILE=GuardIOS/Monitor/Info.plist（仓库中已有手写文件！会与生成物冲突）
+  - CODE_SIGN_ENTITLEMENTS=GuardIOS/Monitor/MonitorExt.entitlements（仓库中已有手写文件！会与生成物冲突）
   - info.path=GuardIOS/Monitor/Info.plist；entitlements.path=GuardIOS/Monitor/MonitorExt.entitlements（由 XcodeGen 生成）
 
 ### 35. [PASS] (D) ShieldExt INFOPLIST_FILE/CODE_SIGN_ENTITLEMENTS 与 info/entitlements.path 一致（生成物路径自洽）
 
-  - INFOPLIST_FILE=GuardIOS/Shield/Info.plist（由 XcodeGen 生成，仓库中无此文件属正常）
-  - CODE_SIGN_ENTITLEMENTS=GuardIOS/Shield/ShieldExt.entitlements（由 XcodeGen 生成，仓库中无此文件属正常）
+  - INFOPLIST_FILE=GuardIOS/Shield/Info.plist（仓库中已有手写文件！会与生成物冲突）
+  - CODE_SIGN_ENTITLEMENTS=GuardIOS/Shield/ShieldExt.entitlements（仓库中已有手写文件！会与生成物冲突）
   - info.path=GuardIOS/Shield/Info.plist；entitlements.path=GuardIOS/Shield/ShieldExt.entitlements（由 XcodeGen 生成）
 
 ### 36. [PASS] (D) TunnelExt INFOPLIST_FILE/CODE_SIGN_ENTITLEMENTS 与 info/entitlements.path 一致（生成物路径自洽）
 
-  - INFOPLIST_FILE=GuardIOS/Tunnel/Info.plist（由 XcodeGen 生成，仓库中无此文件属正常）
-  - CODE_SIGN_ENTITLEMENTS=GuardIOS/Tunnel/TunnelExt.entitlements（由 XcodeGen 生成，仓库中无此文件属正常）
+  - INFOPLIST_FILE=GuardIOS/Tunnel/Info.plist（仓库中已有手写文件！会与生成物冲突）
+  - CODE_SIGN_ENTITLEMENTS=GuardIOS/Tunnel/TunnelExt.entitlements（仓库中已有手写文件！会与生成物冲突）
   - info.path=GuardIOS/Tunnel/Info.plist；entitlements.path=GuardIOS/Tunnel/TunnelExt.entitlements（由 XcodeGen 生成）
 
 ### 37. [PASS] (D) TunnelControl.providerBundleIdentifier 字面量 == TunnelExt bundle id
@@ -328,7 +316,7 @@
 
 ### 39. [PASS] (D) GuardIOS entitlements 属性
 
-  - entitlements: {'com.apple.developer.family-controls': True, 'com.apple.security.application-groups': ['group.com.sjcj.guard']}
+  - entitlements: {'com.apple.developer.family-controls': True, 'com.apple.developer.networking.networkextension': ['packet-tunnel-provider'], 'com.apple.security.application-groups': ['group.com.sjcj.guard']}
 
 ### 40. [PASS] (D) MonitorExt entitlements 属性
 
@@ -342,9 +330,9 @@
 
   - entitlements: {'com.apple.security.application-groups': ['group.com.sjcj.guard']}
 
-### 43. [WARN] (D) GuardIOS NetworkExtension 使用 ↔ entitlement 一致
+### 43. [PASS] (D) GuardIOS NetworkExtension 使用 ↔ entitlement 一致
 
-  - 源码 import NetworkExtension，但 entitlements 无 com.apple.developer.networking.networkextension（如只用 NETunnelProviderManager 类 API 则不需要）
+  - import NetworkExtension: True；有网络扩展 entitlement: True
 
 ### 44. [PASS] (D) MonitorExt NetworkExtension 使用 ↔ entitlement 一致
 
@@ -383,7 +371,7 @@
 ### 52. [PASS] (E) TunnelExt NSExtensionPrincipalClass == $(PRODUCT_MODULE_NAME).PacketTunnelProvider 且源码存在 class PacketTunnelProvider
 
   - 实际 NSExtensionPrincipalClass: '$(PRODUCT_MODULE_NAME).PacketTunnelProvider'
-  - GuardIOS/Tunnel/TunnelProvider.swift:L322: final class PacketTunnelProvider: NEPacketTunnelProvider {
+  - GuardIOS/Tunnel/TunnelProvider.swift:L198: final class PacketTunnelProvider: NEPacketTunnelProvider {
 
 ### 53. [PASS] (E) TunnelExt NSExtensionAttributes.NEProviderClasses 键存在
 
@@ -419,11 +407,11 @@
 
 ### 61. [PASS] (E) Info.plist 由 XcodeGen 生成（无手写冲突文件）
 
-  - 未找到 GuardIOS/**/Info.plist；全部来自 info.properties
+  - 工作区有 xcodegen 生成的 Info.plist（.gitignore 已忽略，属正常）：['GuardIOS/Shield/Info.plist', 'GuardIOS/Monitor/Info.plist', 'GuardIOS/App/Info.plist', 'GuardIOS/Tunnel/Info.plist']
 
 ### 62. [PASS] (E) entitlements 由 XcodeGen 生成（无手写冲突文件）
 
-  - 未找到 GuardIOS/**/*.entitlements
+  - 工作区有 xcodegen 生成的 entitlements（.gitignore 已忽略，属正常）：['GuardIOS/Shield/ShieldExt.entitlements', 'GuardIOS/Monitor/MonitorExt.entitlements', 'GuardIOS/App/GuardIOS.entitlements', 'GuardIOS/Tunnel/TunnelExt.entitlements']
 
 ### 63. [PASS] (F) ios.yml YAML 合法
 
@@ -454,7 +442,7 @@
 
   - CI 含 swift test: True
   - Package.swift testTarget: ['GuardCoreTests']
-  - Tests/GuardCoreTests/ 存在: True；测试 .swift 8 个
+  - Tests/GuardCoreTests/ 存在: True；测试 .swift 9 个
 
 ### 70. [PASS] (G) GuardIOS 内顶层类型名无重复
 
@@ -466,11 +454,11 @@
 
 ### 72. [PASS] (G) ShieldExt 内顶层类型名无重复
 
-  - 顶层类型 2 个，未发现重名
+  - 顶层类型 1 个，未发现重名
 
 ### 73. [PASS] (G) TunnelExt 内顶层类型名无重复
 
-  - 顶层类型 9 个，未发现重名
+  - 顶层类型 6 个，未发现重名
 
 ### 74. [PASS] (G) GuardIOS 内 .swift 文件名不重复（同 target 编译时文件级符号易冲突）
 
@@ -488,18 +476,9 @@
 
   - 文件名均唯一
 
-### 78. [WARN] (G) ShieldExt 多个类：仅 Info 指定的 principal class 生效；其余类不参与 NSExtension 挂载
+### 78. [PASS] (G) ShieldExt 仅一个类
 
-  - ShieldExt 源码中的类：
-  - GuardIOS/Shield/ShieldActionExtension.swift :: class ShieldActionExtension
-  - GuardIOS/Shield/ShieldConfigurationExtension.swift :: class ShieldConfigurationExtension
-  - Info 指定 principal class: ShieldConfigurationExtension
-  - 未挂载的类：
-    - GuardIOS/Shield/ShieldActionExtension.swift :: class ShieldActionExtension
-  - 结论：ShieldActionExtension 会作为普通类型编进 target（能编译），但不会被系统当 principal 调用；
-  - 其唯一作用被浪费，且若日后误改 Info 为它会导致 ShieldConfiguration 失效。
-  - 若要启用 ShieldAction 需新建独立 app-extension target（point: com.apple.ManagedSettings.shield-action-service）；
-  - 否则建议在 ShieldExt.sources 中对 ShieldActionExtension.swift 加 excludes，减少无效编译单元。
+  - principal class: ShieldConfigurationExtension
 
 ### 79. [PASS] (G) ShieldExt 未 import FamilyControls
 
@@ -509,77 +488,83 @@
 
   - 无文件 import FamilyControls
 
-### 81. [PASS] (G) GuardIOS import FamilyControls ↔ family-controls entitlement 一致
+### 81. [PASS] (G) ShieldActionExtension.swift 未 import FamilyControls 且未编入 ShieldExt（excludes）
+
+  - imports: ['ManagedSettings', 'ManagedSettingsUI', 'UIKit']
+  - ShieldExt excludes 生效: True
+  - Token 类型属 ManagedSettings；若日后启用 ShieldAction 独立 target，需给该 target family-controls entitlement
+
+### 82. [PASS] (G) GuardIOS import FamilyControls ↔ family-controls entitlement 一致
 
   - import FamilyControls: ['GuardIOS/App/AppModel.swift', 'GuardIOS/App/ContentView.swift']；entitlement family-controls: True
 
-### 82. [PASS] (G) MonitorExt import FamilyControls ↔ family-controls entitlement 一致
+### 83. [PASS] (G) MonitorExt import FamilyControls ↔ family-controls entitlement 一致
 
   - import FamilyControls: ['GuardIOS/Monitor/DeviceActivityMonitorExtension.swift']；entitlement family-controls: True
 
-### 83. [PASS] (G) GuardIOS Info.plist 含 NSLocalNetworkUsageDescription
+### 84. [PASS] (G) GuardIOS Info.plist 含 NSLocalNetworkUsageDescription
 
   - 值: '用于局域网调试与配置同步（可选）。'
 
-### 84. [PASS] (G) 主 App 源码未用到 Bonjour/NWBrowser 等本地网络 API
+### 85. [PASS] (G) 主 App 源码未用到 Bonjour/NWBrowser 等本地网络 API
 
   - NSLocalNetworkUsageDescription 未被实际需要（现有值是可选说明）
 
-### 85. [PASS] (G) MonitorExt principal class 带 $(PRODUCT_MODULE_NAME) 前缀
+### 86. [PASS] (G) MonitorExt principal class 带 $(PRODUCT_MODULE_NAME) 前缀
 
   - $(PRODUCT_MODULE_NAME).DeviceActivityMonitorExtension
 
-### 86. [PASS] (G) ShieldExt principal class 带 $(PRODUCT_MODULE_NAME) 前缀
+### 87. [PASS] (G) ShieldExt principal class 带 $(PRODUCT_MODULE_NAME) 前缀
 
   - $(PRODUCT_MODULE_NAME).ShieldConfigurationExtension
 
-### 87. [PASS] (G) TunnelExt principal class 带 $(PRODUCT_MODULE_NAME) 前缀
+### 88. [PASS] (G) TunnelExt principal class 带 $(PRODUCT_MODULE_NAME) 前缀
 
   - $(PRODUCT_MODULE_NAME).PacketTunnelProvider
 
-### 88. [PASS] (G) GuardIOS.sources 目录内文件后缀均为源码/资源类型
+### 89. [PASS] (G) GuardIOS.sources 目录内文件后缀均为源码/资源类型
 
 
-### 89. [PASS] (G) MonitorExt.sources 目录内文件后缀均为源码/资源类型
+### 90. [PASS] (G) MonitorExt.sources 目录内文件后缀均为源码/资源类型
 
 
-### 90. [PASS] (G) ShieldExt.sources 目录内文件后缀均为源码/资源类型
+### 91. [PASS] (G) ShieldExt.sources 目录内文件后缀均为源码/资源类型
 
 
-### 91. [PASS] (G) TunnelExt.sources 目录内文件后缀均为源码/资源类型
+### 92. [PASS] (G) TunnelExt.sources 目录内文件后缀均为源码/资源类型
 
 
-### 92. [PASS] (G) GuardIOS 有 SwiftUI/UIApplicationDelegate 入口
+### 93. [PASS] (G) GuardIOS 有 SwiftUI/UIApplicationDelegate 入口
 
   - @main: True
   - SwiftUI/AppDelegate: True
   - GuardIOS/App/GuardIOSApp.swift imports ['SwiftUI', 'UIKit', 'UserNotifications']
 
-### 93. [PASS] (G) MonitorExt 不应有 @main（扩展入口由 NSExtension 提供）
+### 94. [PASS] (G) MonitorExt 不应有 @main（扩展入口由 NSExtension 提供）
 
   - 无 @main
 
-### 94. [PASS] (G) ShieldExt 不应有 @main（扩展入口由 NSExtension 提供）
+### 95. [PASS] (G) ShieldExt 不应有 @main（扩展入口由 NSExtension 提供）
 
   - 无 @main
 
-### 95. [PASS] (G) TunnelExt 不应有 @main（扩展入口由 NSExtension 提供）
+### 96. [PASS] (G) TunnelExt 不应有 @main（扩展入口由 NSExtension 提供）
 
   - 无 @main
 
-### 96. [PASS] (G) project settings.base 含 SWIFT_VERSION
+### 97. [PASS] (G) project settings.base 含 SWIFT_VERSION
 
   - 5.9
 
-### 97. [PASS] (G) project settings.base 含 IPHONEOS_DEPLOYMENT_TARGET
+### 98. [PASS] (G) project settings.base 含 IPHONEOS_DEPLOYMENT_TARGET
 
   - 16.0
 
-### 98. [PASS] (G) project settings.base 含 TARGETED_DEVICE_FAMILY
+### 99. [PASS] (G) project settings.base 含 TARGETED_DEVICE_FAMILY
 
   - 1
 
-### 99. [PASS] (G) Package.swift target GuardCore path Sources/GuardCore 存在
+### 100. [PASS] (G) Package.swift target GuardCore path Sources/GuardCore 存在
 
   - GuardCore/Sources/GuardCore 存在: True
 
@@ -588,25 +573,26 @@
 ### GuardIOS
 - 路径：GuardIOS/App
   - GuardIOS/App/AppGroupStore.swift（112 行）
-  - GuardIOS/App/AppModel.swift（654 行）
+  - GuardIOS/App/AppModel.swift（707 行）
   - GuardIOS/App/ContentView.swift（574 行）
   - GuardIOS/App/FinderModels.swift（63 行）
-  - GuardIOS/App/GuardIOSApp.swift（48 行）
+  - GuardIOS/App/GuardIOSApp.swift（51 行）
   - GuardIOS/App/LedgerStore.swift（276 行）
   - GuardIOS/App/TunnelControl.swift（165 行）
+- 路径：config/finder_domains.json
 
 ### MonitorExt
 - 路径：GuardIOS/Monitor
-  - GuardIOS/Monitor/DeviceActivityMonitorExtension.swift（384 行）
+  - GuardIOS/Monitor/DeviceActivityMonitorExtension.swift（409 行）
 
 ### ShieldExt
 - 路径：GuardIOS/Shield
-  - GuardIOS/Shield/ShieldActionExtension.swift（36 行）
+  - GuardIOS/Shield/ShieldActionExtension.swift（40 行）
   - GuardIOS/Shield/ShieldConfigurationExtension.swift（55 行）
 
 ### TunnelExt
 - 路径：GuardIOS/Tunnel
-  - GuardIOS/Tunnel/TunnelProvider.swift（1149 行）
+  - GuardIOS/Tunnel/TunnelProvider.swift（1044 行）
 
 ## 附录 B：Info.plist / entitlements 生成属性快照（来自 project.yml）
 
@@ -635,6 +621,9 @@ entitlements properties（XcodeGen 生成 GuardIOS/App/GuardIOS.entitlements）�
 ```json
 {
   "com.apple.developer.family-controls": true,
+  "com.apple.developer.networking.networkextension": [
+    "packet-tunnel-provider"
+  ],
   "com.apple.security.application-groups": [
     "group.com.sjcj.guard"
   ]

@@ -101,3 +101,25 @@ lead 已在 Windows 提交本轮此前内容为 `2e81d99`（push 因网络波动
 - Tunnel：readLoopActive 防重复 readPackets；upstreamQueue 并发 + poll 计时只算超时；tick 每秒 checkFinderQuotaEvents；远程配置先 ConfigStore.validate。
 - AppModel：sendCatchUpPushIfNeeded 用 tunnel.currentStatus() 同步判断、失败清 push_catchup_date 标记、只在前台触发。
 - 文档：threshold_events 最旧在前；删除错误的通知/专注模式说法；ShieldAction 待真机验证；新增 reasserting 验证节；devicectl copy from 导出；README §8 第 6 条（及第 4 条过时的 booster 描述）改为与实现一致。
+
+---
+
+## 第五轮（03:00 之后；文档对齐 + 远程 URL 设置 + GuardCore 冒烟扩展）
+
+A) 文档对齐（只改事实陈述）：
+- `HANDOFF_MAC.md`：顶部「最新 commit 50d038f」→ `40a6ab8`（CI run 50666538905 两个 job 均 success；前序 `54f2f38` 的 run 50666373013 build job 失败（`async(flags: .concurrent)` 编译错误，已在 `40a6ab8` 修复），文档中已注明）——*此前误写为 54f2f38/50666373013 全绿，已按 lead 更正*；§0 表 GitHub 仓库/CI 行与「签名未做」行同步；§5「最新已验证 commit ed86b2c」→ `40a6ab8`；§8 启动提示词里的 commit；§5 工程描述 `resources:` → `sources + buildPhase: resources`；§9 增补 `docs/REAL_DEVICE_TEST_PLAN.md` / `docs/AUDIT_2026-12-21.md` / `MAC_PREP_REPORT.md` / `docs/APPLE_DEVELOPER_SETUP.md` 与新检查数字（PASS 97 / FAIL 0 / WARN 3）。明确保留「Xcode 未装、真机未联调」。
+- `README.md`：状态横幅与 §6「CI 尚未运行过」改为「已在 GitHub 运行并通过（最新 40a6ab8 / run 50666538905；此前 8573cfd/a2c61fe/8442690/318d7b9 亦 success；54f2f38 的 run 50666373013 build job 失败，已在 40a6ab8 修复）」，同时保留「Mac 本机 Xcode 仍未装」；§5.3 检查数字；§3.2 设置页描述加远程 URL；§3.5 / §8 热更新描述改「设置页可填、Tunnel 每小时拉取并 ConfigStore.validate 校验」。
+- `docs/PROJECT_CHECK.md`：用 `python3 tools/check_project.py --report docs/PROJECT_CHECK.md` 重新生成（PASS 97 / FAIL 0 / WARN 3）。
+- `tools/check_project.py`：工作面有 xcodegen 生成物（Info.plist / *.entitlements，且 .gitignore 已忽略）不再误报 WARN（按 .gitignore 识别为生成物 → PASS）；未忽略的仍 WARN。
+
+B) 直接做：
+- B1 远程 URL 设置：`GuardIOS/App/AppModel.swift` 新增 `@Published finderDomainsRemoteURL`（init 从 App Group 读）、`saveFinderDomainsRemoteURL()`（trim；空=remove；仅接受 http/https 且 host 非空；合法才写 `finder_domains_remote_url`）；`GuardIOS/App/ContentView.swift` 设置页新增一个 Section「视频号域名配置（可选远程更新）」（当前值展示 + TextField + 保存按钮；`onDisappear` 也与推送配置一起保存）。`SharedKeys.finderDomainsRemoteURL` 已存在，未新增 key。
+- B2 GuardCore 冒烟：`GuardCore/Scripts/smoke_core_logic.swift` 新增 11 条断言（23→34）：`DailyQuotaLedger.update` 幂等（重复 update 不重复升级；`exceedCount` 只 +1；used 下降不回退）；截断 DNS 包 `DNSParser.parse` 返回 nil 不崩溃；8 线程 × 200 次并发 `DomainMatcher.matches`/`DNSParser.parse`/`ConfigStore.validate` 结果一致。
+
+验证：`tools/check_project.py` PASS 97 / FAIL 0 / WARN 3；`GuardCore/Scripts/run_smoke.sh` ALL OK（34 断言）；`swiftc -parse` 19 文件 OK；`bash scripts/mac/verify_all.sh` 全绿。
+
+### CI 修复同步（CI run 50666373013 build job 失败）
+
+- 失败原因：`GuardIOS/Tunnel/TunnelProvider.swift:445` 的 `upstreamQueue.async(flags: .concurrent)` —— iOS SDK 的 `DispatchWorkItemFlags` 没有 `.concurrent` 成员（并发是 `DispatchQueue.Attributes` 的成员）。
+- Windows lead 已在 40a6ab8 修复为 `upstreamQueue.async { ... }`（`upstreamQueue` 本身是 `DispatchQueue(label:attributes: .concurrent)`，无需 flags）。Mac 工作区已同步为同一行（无 flags），并在 `scripts/mac/verify_all.sh` 增加回归检查：禁止 `DispatchQueue.async(flags:` 用法（忽略注释文本）。
+- 本地验证：`swiftc -typecheck` 复现 `type 'DispatchWorkItemFlags' has no member 'concurrent'`（CLT Swift 同一结论）；`swiftc -parse` 19 文件 OK；`check_project.py` PASS 97 / FAIL 0 / WARN 3；`run_smoke.sh` ALL OK；`verify_all.sh` 全绿。

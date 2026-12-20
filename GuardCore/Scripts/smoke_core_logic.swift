@@ -70,5 +70,45 @@ if let data = try? Data(contentsOf: repoConfig), let disk = try? GuardConfig.dec
     check(disk.configVersion == GuardConfig.defaultConfig.configVersion, "repo config_version == defaultConfig")
     check(disk.channelsDomains == GuardConfig.defaultConfig.channelsDomains, "repo channels_domains == defaultConfig")
 } else { fails += 1; print("FAIL: cannot decode config/finder_domains.json from \(repoConfig.path)") }
+// 7. checkFinderQuotaEvents 的等价幂等语义（DailyQuotaLedger.update：同状态只升级一次、notifiedLevel 只升不降）
+//    Tunnel.checkFinderQuotaEvents 每秒会重复调用，靠 warningFiredDate / lastFinderEventDate 防抖；
+//    这里验证 GuardCore 里的「升级判定」本身也幂等（同一用量反复 update 只返回一次升级）。
+var ledger = DailyQuotaLedger(date: "2026-12-21", limits: [.finder: 10])
+let firstWarning = ledger.update(category: .finder, used: 8)
+check(firstWarning.count == 1 && firstWarning[0].1 == .warning, "8/10 first update -> warning (升级一次)")
+check(ledger.update(category: .finder, used: 8).isEmpty, "8/10 repeated update -> no event (幂等)")
+check(ledger.update(category: .finder, used: 9).isEmpty, "9/10 still no event (level 不重复)")
+let firstExceeded = ledger.update(category: .finder, used: 10)
+check(firstExceeded.count == 1 && firstExceeded[0].1 == .exceeded, "10/10 -> exceeded (升级一次)")
+check(ledger.update(category: .finder, used: 10).isEmpty && ledger.update(category: .finder, used: 15).isEmpty,
+      "exceeded repeated update -> no event (幂等)")
+check(ledger.exceedCount == 1, "exceedCount == 1 (exceeded 只计一次)")
+check(ledger.update(category: .finder, used: 3).isEmpty, "used 降到 3 也不回落 (notifiedLevel 只升不降)")
+check(ledger.level(.finder) == 2, "level stays 2 after drop")
+
+// 8. 并发冒烟：DNSParser / DomainMatcher / ConfigStore.validate / PacketParser 为 Sendable 值语义，
+//    多线程并发调用结果一致、不崩溃（Tunnel 的 upstreamQueue 并发 + DNS 查询并发地调用它们）。
+let qdata = Data([0x12, 0x34, 0x01, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00]) // 仅 header 的截断查询
+check(DNSParser.parse(qdata) == nil, "truncated DNS packet -> nil (no crash)")
+let matchM = DomainMatcher(config: cfg)
+let concGroup = DispatchGroup()
+let concLock = NSLock()
+var concOK = true
+let concResult = (0..<8).map { _ in matchM.matches("finder.video.qq.com") }
+for ok in concResult { if !ok { concOK = false } }
+for _ in 0..<8 {
+    concGroup.enter()
+    DispatchQueue.global().async {
+        for _ in 0..<200 {
+            if !matchM.matches("channels.weixin.qq.com") { concLock.lock(); concOK = false; concLock.unlock() }
+            if DNSParser.parse(qdata) != nil { concLock.lock(); concOK = false; concLock.unlock() }
+            if ConfigStore.validate(cfg) != nil { concLock.lock(); concOK = false; concLock.unlock() }
+        }
+        concGroup.leave()
+    }
+}
+concGroup.wait()
+check(concOK, "concurrent matches/parse/validate 8x200 -> consistent")
+
 print(fails == 0 ? "ALL OK" : "FAILS=\(fails)")
 if fails > 0 { exit(1) }

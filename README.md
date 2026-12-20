@@ -1,8 +1,9 @@
 # GuardIOS — iOS 版 GuardApp（使用管控）
 
 > 状态：W2（GuardCore 纯逻辑包 + 54 个单测）与 W3（4 个 target 源码盲写 + XcodeGen 工程定义 + CI 配置）已在 Windows 上完成；
-> 主 App 与三个扩展的 Swift 代码**尚未在 Xcode 中编译过**，CI 也**尚未在 GitHub 实际运行**，真机联调未开始。
-> Mac 侧组装、签名与联调步骤见 [HANDOFF.md](HANDOFF.md)。
+> CI（GitHub Actions，Xcode 16.4 / iOS 18.5 SDK）已实际运行并**无签名编译通过**（最新 `40a6ab8`，run 50666538905 两个 job 均 success；`core-tests` 54 tests 0 failures）。前序 `54f2f38` 的 run 50666373013 build job 失败（`DispatchQueue.async(flags: .concurrent)` 编译错误），已在 `40a6ab8` 修复。
+> 但**本机 Mac 仍未安装 Xcode**（无 `iphoneos` SDK、`swift test` 不可跑），**签名 / 真机安装 / 真机联调仍未开始**。
+> Mac 侧组装、签名与联调步骤见 [HANDOFF_MAC.md](HANDOFF_MAC.md) 与 [docs/REAL_DEVICE_TEST_PLAN.md](docs/REAL_DEVICE_TEST_PLAN.md)。
 
 ## 1. 项目简介
 
@@ -77,7 +78,7 @@ GuardIOS/
 - 三个 Tab（`ContentView`）：
   1. **管控**：屏幕使用时间授权（`AuthorizationCenter.shared.requestAuthorization(for: .individual)`）、监控对象（`FamilyActivityPicker` 选择短视频 App / 游戏类别 / 域名，保存后重新注册监控）、每日额度（三个 Stepper：短视频默认 40 分钟、游戏 60 分钟、视频号 20 分钟；≤0 表示不限）、监控注册状态与「重新注册监控」、视频号隧道开关与「只计量 / 超额丢包（阻断模式）」、视频号域名配置摘要。
   2. **报表**：今日账本（短视频/游戏分钟数、视频号活跃分钟与查询计数、规则模式）、阈值事件最近记录（新的在前，最多 100 条）、「发送测试推送」。
-  3. **设置**：推送配置（Bark Key、ntfy 主题、ntfy 服务器、企业微信 Key，「保存推送配置」）、App Group 存储状态与「重新读取 App Group 数据」、版本、系统信息、设备端说明/已知限制。
+  3. **设置**：推送配置（Bark Key、ntfy 主题、ntfy 服务器、企业微信 Key，「保存推送配置」）、视频号域名配置的可选远程 URL（`finder_domains_remote_url`，「保存远程 URL」；留空并保存 = 移除，Tunnel 每小时拉取）、App Group 存储状态与「重新读取 App Group 数据」、版本、系统信息、设备端说明/已知限制。
 - `AppModel.registerMonitoring()`：`stopMonitoring()` 后 `startMonitoring(.daily, during: 每日 00:00–00:00 全天 repeats, events:)`，事件名为 `shortVideo` / `games`，阈值为对应配额分钟；选择集为空的事件跳过；两个事件都为空时仍注册空 events 的日程以驱动 Monitor 的日重置。
 - `TunnelControl`：封装 `NETunnelProviderManager`（provider = `com.sjcj.guard.GuardIOS.TunnelExt`，serverAddress `GuardApp`，描述 `视频号计量隧道`），首次开启会弹系统「允许添加 VPN 配置」。
 - **通知授权**：`GuardIOSApp.swift` 的 `GuardAppDelegate.application(_:didFinishLaunchingWithOptions:)` 在启动时调用 `UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge])`，为 Monitor / Tunnel 发出的本地通知取得权限（首启弹窗）。该文件近期被并发修改，构建前请确认该调用仍在。
@@ -116,7 +117,7 @@ Monitor 发的本地通知与入队的待发推送来自同一次回调（文案
   - 每 10 秒：热加载 `finder_domains_json`、`quota_finder_minutes`、`rule_mode`；清理过期 IP 映射；落盘状态与 `ledger.finder`；23:50 之后（每天一次）生成日报并推送；
   - 每 30 秒：`pending_pushes` 队列（最多同时 4 条），用 `PushPayload.requests` + `URLSession` 发 Bark/ntfy/企业微信，所有通道成功才删除该条目，失败留待重试；
   - 分钟切换：结算当前桶（`flush`），80% → 「GuardApp 预警：已用 80%」事件 + 本地通知 + 入队推送；100% → 「GuardApp 到额」事件 + 本地通知 + 入队推送（每级别每天一次）；
-  - 每 1 小时：若 App Group 有 `finder_domains_remote_url`（https/http）则拉取候选配置，版本号不降级时写入 `finder_domains_json`。
+  - 每 1 小时：若 App Group 有 `finder_domains_remote_url`（https/http）则拉取候选配置，经 `ConfigStore.validate` 校验且版本号不降级时写入 `finder_domains_json`。
 - **日报**：`PushPayload.dailyReportText` 文本（日期、视频号活跃分钟与查询次数即 bytes、短视频/游戏是否到额、今日最多 12 条事件摘要），同时存到 `last_report_text`。
 - Tunnel 自身发起的 DNS 上游查询与 URLSession 推送由系统强制走物理网卡，不会回环进本隧道（见 `docs/API_NOTES.md` §5）。
 
@@ -214,7 +215,7 @@ open GuardIOS.xcodeproj
 
 ### 5.3 Windows 静态校验脚本：`python tools/check_project.py`
 
-检查 `project.yml`（target/依赖/包/entitlements/Info 键）、`Package.swift`、bundle id/App Group 一致性、`ios.yml` 引用的 scheme 等共 94 项断言（PASS 94 / FAIL 0 / WARN 5，报告见 `docs/PROJECT_CHECK.md`）。
+检查 `project.yml`（target/依赖/包/entitlements/Info 键）、`Package.swift`、bundle id/App Group 一致性、`ios.yml` 引用的 scheme 等断言；当前本机输出 **PASS 97 / FAIL 0 / WARN 3**（WARN：MonitorExt/ShieldExt/TunnelExt 未声明 resources ×3；xcodegen 生成的 Info.plist/entitlements 被识别为生成物、不再误报），报告见 `docs/PROJECT_CHECK.md`（用 `python3 tools/check_project.py --report docs/PROJECT_CHECK.md` 重新生成）。
 
 ### 5.4 用手写命令复现 CI 的无签名编译（可选，macOS 终端）
 
@@ -230,7 +231,8 @@ xcodebuild -project GuardIOS.xcodeproj -scheme GuardIOS -configuration Debug \
 - 触发：push、pull_request、workflow_dispatch；并发组 `ios-${{ github.ref }}`，新推送取消旧运行。
 - `build` job（`macos-15`，超时 45 分钟）：checkout → `maxim-lobanov/setup-xcode@v1` 选 Xcode `16.4` → 打印 `xcodebuild -version` / `swift --version` / `sw_vers` → 无 `xcodegen` 时 `brew install xcodegen` → `xcodegen generate --spec project.yml` → `xcodebuild -project GuardIOS.xcodeproj -scheme GuardIOS -configuration Debug -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build > xcodebuild.log 2>&1` → 始终打印 error 行、warning 行（前 200 行）与日志末尾 120 行 → 上传 artifact `xcodebuild-log`（`xcodebuild.log` + `build/Logs/Build/*.xcactivitylog`，保留 14 天）。
 - `core-tests` job（`macos-15`，超时 20 分钟）：选 Xcode 16.4 → 在 `GuardCore/` 目录 `swift test`。
-- **现状：CI 尚未在 GitHub 上实际运行过**，配置只通过了人工审阅；能否编译通过以 CI 结果为准。
+- **现状：CI 已在 GitHub 上实际运行并通过**（最新 `40a6ab8` 的 run 50666538905：`build` 与 `core-tests` 两个 job 均 success；此前 `8573cfd` / `a2c61fe` / `8442690` / `318d7b9` 亦 success；`54f2f38` 的 run 50666373013 build job 失败，原因 `DispatchQueue.async(flags: .concurrent)` 在 iOS SDK 下 `DispatchWorkItemFlags` 无 `.concurrent`，已在 `40a6ab8` 改为 `upstreamQueue.async { }` 修复）。
+- 本机 Mac 上 Xcode 仍未安装，`xcodebuild` / `swift test` 尚不能在本机复现（`scripts/mac/xcode_ready_check.sh` 与 `docs/REAL_DEVICE_TEST_PLAN.md` 为装好 Xcode 后的步骤）。
 
 ## 7. W1 域名校准工具（`tools/w1/`）
 
@@ -262,7 +264,7 @@ xcodebuild -project GuardIOS.xcodeproj -scheme GuardIOS -configuration Debug \
 
 - **`rule_mode` 默认是 `meter`**：默认只计量，不拦截；需要超额 NXDOMAIN 时由用户在「管控」页打开「超额丢包（阻断模式）」。（该逻辑近期被并发修改过：早期版本无论模式都会拦截，以构建用的源码为准。）
 - **`quota_*_minutes` = 0**：主 App 文案写「额度 ≤ 0 表示不限」。视频号侧已按「键不存在才回退默认 20，显式 0 = 不限」实现；短视频/游戏侧 Stepper 若允许调到 0，`registerMonitoring()` 会跳过对应事件（即不上锁也不预警），日重置日程仍会注册。
-- **域名配置热更新为半自动**：主 App 启动时把 bundle 内 `finder_domains.json` 写入 App Group `finder_domains_json`；若另有 `finder_domains_remote_url`（可在 App Group 里手写或后续加设置项），Tunnel 每小时拉取并要求版本号不降级。主 App 暂未提供 `finder_domains_url` 设置界面（`docs/W1_CALIBRATION.md` §4 提到的键名以 AppGroup `finder_domains_remote_url` 为准）。
+- **域名配置热更新**：主 App 启动时把 bundle 内 `finder_domains.json` 写入 App Group `finder_domains_json`；设置页「视频号域名配置（可选远程更新）」可填 `finder_domains_remote_url`（http/https，留空并保存 = 移除）——Tunnel 每小时拉取该 URL 的 JSON，经 `ConfigStore.validate` 校验且版本号不降级才写入 `finder_domains_json`。（`docs/W1_CALIBRATION.md` §4 提到的键名以 App Group `finder_domains_remote_url` 为准。）
 - **`guard` 命名 store**：Monitor 在默认 store 与命名 store `guard` 两处都上锁、都清空；主 App 没有读取或使用 `guard` store。
 - **Monitor 里的 `QuotaEngine`**：仅用 `QuotaEngine.warningMinutes(for:)` 计算 80% 预警分钟数（近期代码已从原来的恒等校验改为实际使用）。
 - `docs/API_NOTES.md` §6 的文件布局（AppState.swift / SelectionPickerView.swift / ReportView.swift 等）是早期规划，实际代码合并为少数几个文件，以 `project.yml` 的 sources 为准。

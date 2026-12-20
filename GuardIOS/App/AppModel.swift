@@ -106,6 +106,8 @@ final class AppModel: ObservableObject, @unchecked Sendable {
 
     // MARK: 视频号配置
     @Published var finderDomains: GuardConfig
+    /// 视频号域名配置的可选远程 URL（Tunnel 每小时拉取并校验后热更新 finder_domains_json）。
+    @Published var finderDomainsRemoteURL: String = ""
     @Published var tunnelEnabled: Bool = false
     @Published var tunnelStatus: NEVPNStatus? = nil
     @Published var tunnelError: String?
@@ -191,6 +193,9 @@ final class AppModel: ObservableObject, @unchecked Sendable {
         } else {
             store.setData(defaultsConfig.encoded(), forKey: SharedKeys.finderDomainsJSON)
         }
+
+        // 视频号域名配置远程 URL（可空）
+        self.finderDomainsRemoteURL = store.string(forKey: SharedKeys.finderDomainsRemoteURL) ?? ""
 
         // 隧道期望开关
         self.tunnelEnabled = store.bool(forKey: SharedKeys.tunnelEnabled, default: false)
@@ -573,6 +578,24 @@ final class AppModel: ObservableObject, @unchecked Sendable {
             pushConfig.ntfyServer = SharedKeys.ntfyServerDefault
         }
         lastPushResult = "推送配置已保存"
+    }
+
+    /// 保存视频号域名配置的远程 URL（空字符串 = 移除该 key，Tunnel 不再拉取）。
+    func saveFinderDomainsRemoteURL() {
+        let trimmed = finderDomainsRemoteURL.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.isEmpty {
+            store.remove(forKey: SharedKeys.finderDomainsRemoteURL)
+            finderDomainsRemoteURL = ""
+            return
+        }
+        // 简单校验：只接受 http/https；不通过则保留输入但不写入（并给出提示）。
+        guard let url = URL(string: trimmed),
+              let scheme = url.scheme?.lowercased(), scheme == "https" || scheme == "http", url.host?.isEmpty == false else {
+            lastPushResult = "远程 URL 无效（需 http/https 且含主机名），未保存"
+            return
+        }
+        store.setString(trimmed, forKey: SharedKeys.finderDomainsRemoteURL)
+        finderDomainsRemoteURL = trimmed
     }
 
     /// 发送测试推送（主 App 内 URLSession 发送 GuardCore 生成的请求）。

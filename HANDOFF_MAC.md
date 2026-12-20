@@ -1,8 +1,8 @@
 # GuardIOS 交接说明（给 Mac 上接手的 DSH）
 
-> 版本：2026-12-20 更新。本文写给「在另一台 Mac 上装了 DeepSeek Harness（DSH）的新 agent」——它没有本次会话的上下文，读完本文 + 仓库里的 README 就能接手。
-> 仓库：**https://github.com/sjcjacky1212/GuardIOS**（public，默认分支 `main`，最新 commit `50d038f`）
-> 上一台 Windows 机器（下单账号 sjc，工作目录 `C:\Users\sjc\DSH20261213\GuardIOS`）上的工作到此结束：**W1 工具/初版清单、W2 GuardCore、W3 iOS 盲写源码 + XcodeGen 工程 + CI 全部完成，CI 已在 GitHub 上编译通过**。剩余全是 Mac 才能做的事：Xcode 真机签名、真机联调、W1 真机抓包定稿。
+> 版本：2026-12-21 更新。本文写给「在另一台 Mac 上装了 DeepSeek Harness（DSH）的新 agent」——它没有本次会话的上下文，读完本文 + 仓库里的 README 就能接手。
+> 仓库：**https://github.com/sjcjacky1212/GuardIOS**（public，默认分支 `main`，最新 commit `40a6ab8`；CI run 50666538905 两个 job 均 success）。注：其前一个 commit `54f2f38` 的 CI run 50666373013 build job 失败（`TunnelProvider.swift` 的 `upstreamQueue.async(flags: .concurrent)` 用了 iOS SDK 的 `DispatchWorkItemFlags` 中不存在的 `.concurrent` 成员），已在 `40a6ab8` 修复。
+> 上一台 Windows 机器（下单账号 sjc，工作目录 `C:\Users\sjc\DSH20261213\GuardIOS`）上的工作到此结束：**W1 工具/初版清单、W2 GuardCore、W3 iOS 盲写源码 + XcodeGen 工程 + CI 全部完成，CI 已在 GitHub 上编译通过**。2026-12-21 在 Mac 上又完成了若干轮静态修复/文档与审计（见 `docs/MAC_CHANGES_2026-12-21.md`、`docs/AUDIT_2026-12-21.md`、`MAC_PREP_REPORT.md`），**但 Xcode 仍未安装、真机实机联调仍未开始**。剩余全是 Mac 才能做的事：Xcode 真机签名、真机联调、W1 真机抓包定稿。
 
 ---
 
@@ -10,11 +10,11 @@
 
 | 项 | 状态 | 说明 |
 |---|---|---|
-| GitHub 仓库 | ✅ 已建并推送 | `sjcjacky1212/GuardIOS` public；最新 `main` = `50d038f` |
-| CI（`.github/workflows/ios.yml`） | ✅ 全绿（run 50602159115） | `build`（macos-15 + Xcode 16.4.0 + xcodegen 2.49.1 + xcodebuild `generic/platform=iOS` 无签名）✅；`core-tests`（`swift test`，54 tests 0 failures）✅ |
+| GitHub 仓库 | ✅ 已建并推送 | `sjcjacky1212/GuardIOS` public；最新 `main` = `40a6ab8` |
+| CI（`.github/workflows/ios.yml`） | ✅ 全绿（最新 run 50666538905，`40a6ab8`，两个 job 均 success） | `build`（macos-15 + Xcode 16.4.0 + xcodegen 2.49.1 + xcodebuild `generic/platform=iOS` 无签名）✅；`core-tests`（`swift test`，54 tests 0 failures）✅。前序 `54f2f38` 的 run 50666373013 为 failure（`async(flags: .concurrent)` 编译错误，已在 `40a6ab8` 修复） |
 | GuardCore（纯 Foundation SwiftPM 包） | ✅ 54 单测双平台全绿 | 模块：QuotaEngine、ActiveMinuteBucket、SNIParser、DNSParser、DomainMatcher+IPDomainMap、ConfigStore、PushPayload、PacketBuilder、GuardCoreResource |
 | iOS 源码（App + Monitor + Shield + Tunnel） | ✅ 通过 Xcode 16.4 / iOS 18.5 SDK **无签名编译** | 盲写阶段 CI 抓出的 5 类真实 API 差异已修（见 §6 历史） |
-| 签名 / 真机安装 / 真机联调 | ❌ 未做 | 本文 §2–§4 就是全部步骤 |
+| 签名 / 真机安装 / 真机联调 | ❌ 未做（Xcode 仍未安装、无 `iphoneos` SDK） | 本文 §2–§4 就是全部步骤；`docs/REAL_DEVICE_TEST_PLAN.md` 是可按步执行的版本 |
 | W1 域名校准 | 🟡 只做了工具 + 初版清单 | `config/finder_domains.json` 只有 2 个域名（`finder.video.qq.com`、`channels.weixin.qq.com`），`wechat_version: uncalibrated`。真机 SOP 见 `docs/W1_CALIBRATION.md`，工具 `tools/w1/`（Windows 上实测可用；Mac 上 W1 不适合——抓包在 Windows 侧做） |
 | 真机推送通道 | ❌ 未配置用户 key | Bark/ntfy/企业微信三通道代码就绪，App 设置页填 |
 
@@ -109,13 +109,13 @@ Xcode 里：
 | 项 | 值 |
 |---|---|
 | GitHub 仓库 | `https://github.com/sjcjacky1212/GuardIOS`（public，main） |
-| 最新已验证 commit | `ed86b2c`（CI run 50602159115 两个 job 均 success）；其后仅新增 `HANDOFF_MAC.md` 与 `HANDOFF.md` 横幅（`50d038f`），不涉代码 |
+| 最新已验证 commit | `40a6ab8`（CI run 50666538905，两个 job 均 success；前序 `54f2f38` 的 run 50666373013 build job 失败，已在 `40a6ab8` 修复；`318d7b9` 亦 success）。本文件与 status 表随该 commit 更新 |
 | 主 App | Bundle ID `com.sjcj.guard.GuardIOS`，SwiftUI，iOS 16+，仅 iPhone 竖屏 |
 | MonitorExt | `com.sjcj.guard.GuardIOS.MonitorExt`；NSExtensionPoint `com.apple.deviceactivity.monitor-extension`；principal `$(PRODUCT_MODULE_NAME).DeviceActivityMonitorExtension` |
 | ShieldExt | `com.sjcj.guard.GuardIOS.ShieldExt`；`com.apple.ManagedSettingsUI.shield-configuration-service`；principal `ShieldConfigurationExtension` |
 | TunnelExt | `com.sjcj.guard.GuardIOS.TunnelExt`；`com.apple.networkextension.packet-tunnel`；principal `PacketTunnelProvider` |
 | App Group | `group.com.sjcj.guard` |
-| 工程描述 | `project.yml`（XcodeGen；本地 SwiftPM 包 `GuardCore` 以 `packages: GuardCore: { path: GuardCore }` + 4 target 依赖引入；`resources: config/finder_domains.json` → App bundle） |
+| 工程描述 | `project.yml`（XcodeGen；本地 SwiftPM 包 `GuardCore` 以 `packages: GuardCore: { path: GuardCore }` + 4 target 依赖引入；`sources: - path: config/finder_domains.json` + `buildPhase: resources` → App bundle） |
 | 域名配置 | `config/finder_domains.json`（初版，两域名，未校准） |
 | App Group 共享 key | `GuardIOS/App/FinderModels.swift` 的 `SharedKeys`：`selection`、`quota_short_minutes`/`quota_games_minutes`/`quota_finder_minutes`（≤0=不限）、`bark_key`/`ntfy_topic`/`wecom_key`/`ntfy_server`、`tunnel_enabled`、`rule_mode`（meter/block）、`ledger`、`events`、`pending_pushes`、`threshold_events`、`finder_domains_json`、`finder_domains_remote_url` |
 | DeviceActivity 名 | 日程 `daily`（00:00–00:00 全天 repeats）；事件 `shortVideo`、`games` |
@@ -146,7 +146,7 @@ python diff_domains.py --a captures\A --b captures\B --c captures\C --out captur
 
 ```
 你要接手 GuardIOS（iOS 短视频/游戏/视频号使用管控 App）的 Mac 侧收尾工作。
-仓库：https://github.com/sjcjacky1212/GuardIOS （main，最新 ed86b2c，CI 已全绿）。
+仓库：https://github.com/sjcjacky1212/GuardIOS （main，最新 40a6ab8，CI 已全绿）。
 先读仓库里的 HANDOFF_MAC.md（本交接说明）、README.md、docs/API_NOTES.md、docs/VERIFICATION_REPORT.md。
 任务：
 1) 检查本机 macOS/Xcode/XcodeGen 环境；clone 仓库，xcodegen generate，打开 Xcode；
@@ -161,7 +161,7 @@ python diff_domains.py --a captures\A --b captures\B --c captures\C --out captur
 - `README.md`：仓库结构、组件、App Group key 全表、JSON 结构、已知限制。
 - `docs/API_NOTES.md`：Apple API 备忘（扩展 Info.plist 的 NSExtension 键、Shield 配置、NetworkExtension、DeviceActivity、SwiftUI iOS16 注意事项）。
 - `docs/VERIFICATION_REPORT.md`：Windows 侧验证记录（54 单测、swiftc-parse、桩类型检查、W1 工具实测）。
-- `docs/PROJECT_CHECK.md` + `tools/check_project.py`：project.yml/entitlements/Info/CI 的 94 项一致性检查（PASS 94 / FAIL 0 / WARN 5）。
+- `docs/PROJECT_CHECK.md` + `tools/check_project.py`：project.yml/entitlements/Info/CI 的一致性检查（当前 PASS 97 / FAIL 0 / WARN 3；报告用 `--report` 重新生成）。
 - `docs/W1_CALIBRATION.md`：W1 抓包 SOP。
 - `docs/swift_test_output.txt`：GuardCore Windows 单测原始输出。
 - 旧版 Windows→Mac 交接文（更细的背景/命令）在仓库根 `HANDOFF.md`，本文是其更新摘要；冲突时以本文 + 实际代码为准。

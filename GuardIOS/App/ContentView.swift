@@ -478,6 +478,31 @@ struct SettingsTabView: View {
 
                 Section {
                     HStack {
+                        Text("远程 URL")
+                        Spacer()
+                        Text(model.finderDomainsRemoteURL.isEmpty ? "未设置" : model.finderDomainsRemoteURL)
+                            .foregroundColor(.secondary)
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                    }
+                    TextField("https://…（留空不启用）", text: $model.finderDomainsRemoteURL)
+                        .autocapitalization(.none)
+                        .disableAutocorrection(true)
+                        .keyboardType(.URL)
+                    Button {
+                        model.saveFinderDomainsRemoteURL()
+                    } label: {
+                        Label("保存远程 URL", systemImage: "square.and.arrow.down")
+                    }
+                } header: {
+                    Text("视频号域名配置（可选远程更新）")
+                } footer: {
+                    Text("Tunnel 每 1 小时拉取该 URL 的 finder_domains.json，校验通过且版本号不降级才写入 App Group（finder_domains_json）。留空并保存 = 移除。")
+                        .font(.footnote)
+                }
+
+                Section {
+                    HStack {
                         Text("App Group ID")
                         Spacer()
                         Text(model.store.suiteName).foregroundColor(.secondary)
@@ -537,6 +562,8 @@ struct SettingsTabView: View {
             .onDisappear {
                 // 离开设置页时自动保存推送配置，避免用户忘记点“保存”。
                 model.savePushConfig()
+                // 远程 URL 也在离开时保存；空输入等同移除该 key。
+                model.saveFinderDomainsRemoteURL()
             }
         }
     }
