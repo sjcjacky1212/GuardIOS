@@ -51,7 +51,7 @@ extension DeviceActivityEvent.Name {
 
 let schedule = DeviceActivitySchedule(
     intervalStart: DateComponents(hour: 0, minute: 0),
-    intervalEnd: DateComponents(hour: 23, minute: 59),
+    intervalEnd: DateComponents(hour: 0, minute: 0),
     repeats: true
 )
 let shortVideoEvent = DeviceActivityEvent(
@@ -106,9 +106,13 @@ class ShieldConfigurationExtension: ShieldConfigurationDataSource {
 }
 
 class ShieldActionExtension: ShieldActionDelegate {
-    override func handle(action: ShieldAction, for application: Application, completionHandler: @escaping (ShieldActionResponse) -> Void) { ... }
-    override func handle(action: ShieldAction, for category: ActivityCategory, completionHandler: @escaping (ShieldActionResponse) -> Void) { ... }
-    override func handle(action: ShieldAction, for webDomain: WebDomain, completionHandler: @escaping (ShieldActionResponse) -> Void) { ... }
+    // 注意：handle 的 for: 参数类型是 ApplicationToken / ActivityCategoryToken / WebDomainToken（不是 Application/ActivityCategory/WebDomain）。
+    // ShieldActionDelegate 在 ManagedSettings；ApplicationToken/ActivityCategoryToken/WebDomainToken 也在 ManagedSettings
+    // （developer.apple.com/documentation/managedsettings/applicationtoken），不在 FamilyControls。
+    // ShieldExt 无 family-controls entitlement → 不应 import FamilyControls。
+    override func handle(action: ShieldAction, for application: ApplicationToken, completionHandler: @escaping (ShieldActionResponse) -> Void) { ... }
+    override func handle(action: ShieldAction, for category: ActivityCategoryToken, completionHandler: @escaping (ShieldActionResponse) -> Void) { ... }
+    override func handle(action: ShieldAction, for webDomain: WebDomainToken, completionHandler: @escaping (ShieldActionResponse) -> Void) { ... }
 }
 ```
 - `ShieldConfiguration` 初始化器：
@@ -229,5 +233,5 @@ GuardIOS/
 
 - `NavigationStack`（iOS 16+ 可用）、`TabView`、`Form`、`Section`、`Toggle`、`Stepper`、`Picker`、`List`、`Button`、`Text`、`Gauge`、`ProgressView`、`Label`、`NavigationLink`、`@State`/`@Published`/`@ObservedObject`/`@EnvironmentObject`、`@AppStorage`。
 - `FamilyActivityPicker` 需要 import FamilyControls，仅主 App target 可用。
-- 不要用 iOS 17+ 才有的 API：`@Observable`、`ContentUnavailableView`、`SwiftData`、`TipKit`、`.onChange(of:) { old, new in }` 新签名（iOS 17）— 用旧版 `.onChange(of: value) { newValue in }`。
+- 不要用 iOS 17+ 才有的 API：`@Observable`、`ContentUnavailableView`、`SwiftData`、`TipKit`、`.onChange(of:) { old, new in }` 双参数新签名（iOS 17，需显式写 `{ old, new in }`）— 用旧版单参 `.onChange(of: value) { newValue in }`（iOS 14+ 可用，iOS 17 SDK 下仅弃用警告）。
 - 不要用 `UIImage` 之外的 UIKit 复杂 API；需要图标用 SF Symbols 字符串名。

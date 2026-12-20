@@ -138,11 +138,20 @@ def src_entries(target):
 
 
 def res_entries(target):
+    """资源条目：显式 resources 键 + XcodeGen sources 里 buildPhase: resources 的条目。
+
+    XcodeGen 2.49 不认识 target 级 ``resources:`` 键（会 Warning 并忽略），
+    因此 project.yml 用 ``sources: - path: X; buildPhase: resources`` 表达资源；
+    这里把它也视作资源，避免把资源文件误当成 Swift 源码检查或误报缺失。
+    """
     out = []
     for s in norm_list(target.get("resources")):
         if isinstance(s, str):
             out.append({"path": s})
         elif isinstance(s, dict) and "path" in s:
+            out.append(dict(s))
+    for s in norm_list(target.get("sources")):
+        if isinstance(s, dict) and s.get("path") and s.get("buildPhase") == "resources":
             out.append(dict(s))
     return out
 
@@ -298,6 +307,8 @@ def run_checks():
         files = []
         ok = True
         for e in ents:
+            if e.get("buildPhase") == "resources":
+                continue  # 资源条目由下方 resources 检查负责
             p = ROOT / e["path"]
             exists = p.is_dir()
             swift = swift_files_under(p) if exists else []
@@ -306,6 +317,9 @@ def run_checks():
                 ok = False
             if e.get("excludes"):
                 ev.append("  excludes: " + str(e["excludes"]))
+            excl = set(e.get("excludes") or [])
+            if excl:
+                swift = [s for s in swift if s.name not in excl and rel(s) not in excl]
             for s in swift:
                 files.append(s)
                 swift_index.setdefault(tname, {})[s] = analyze_swift(s)
@@ -645,12 +659,32 @@ def run_checks():
     else:
         add("G", "ShieldExt 仅一个类", "PASS", "principal class: " + principal_name)
 
+    # 规则（2026-12-21 lead 更正）：ShieldExt 不应 import FamilyControls。
+    #   ApplicationToken / ActivityCategoryToken / WebDomainToken 属于 ManagedSettings 模块
+    #   （developer.apple.com/documentation/managedsettings/applicationtoken），不属于 FamilyControls；
+    #   ShieldActionDelegate 在 ManagedSettings。ShieldExt 无 family-controls entitlement，保持 FAIL。
     for tname in ("ShieldExt", "TunnelExt"):
         imports_fc = [rel(f) for f, info in swift_index.get(tname, {}).items() if "FamilyControls" in info["imports"]]
         if imports_fc:
             add("G", tname + " 不应 import FamilyControls（无 family-controls entitlement）", "FAIL", imports_fc)
         else:
             add("G", tname + " 未 import FamilyControls", "PASS", "无文件 import FamilyControls")
+
+    # ShieldActionExtension.swift 保留在仓库里但不编入 ShieldExt（project.yml 的 ShieldExt.sources 用
+    # excludes 排除）；它只应 import ManagedSettings/ManagedSettingsUI/UIKit。
+    shield_action = ROOT / "GuardIOS" / "Shield" / "ShieldActionExtension.swift"
+    if shield_action.exists():
+        sa_imports = analyze_swift(shield_action)["imports"]
+        sa_excluded = False
+        for e in src_entries(targets.get("ShieldExt", {})):
+            if e.get("path", "").replace("\\", "/") in ("GuardIOS/Shield", "./GuardIOS/Shield") and \
+               "ShieldActionExtension.swift" in (e.get("excludes") or []):
+                sa_excluded = True
+        ok = ("FamilyControls" not in sa_imports) and sa_excluded
+        add("G", "ShieldActionExtension.swift 未 import FamilyControls 且未编入 ShieldExt（excludes）",
+            "PASS" if ok else "FAIL",
+            ["imports: " + str(sa_imports), "ShieldExt excludes 生效: " + str(sa_excluded),
+             "Token 类型属 ManagedSettings；若日后启用 ShieldAction 独立 target，需给该 target family-controls entitlement"])
     for tname in ("GuardIOS", "MonitorExt"):
         imports_fc = [rel(f) for f, info in swift_index.get(tname, {}).items() if "FamilyControls" in info["imports"]]
         ent_ok = get_entitlements(targets.get(tname, {})).get(FAMILY_CONTROLS) is True

@@ -78,7 +78,7 @@ GuardIOS/
   1. **管控**：屏幕使用时间授权（`AuthorizationCenter.shared.requestAuthorization(for: .individual)`）、监控对象（`FamilyActivityPicker` 选择短视频 App / 游戏类别 / 域名，保存后重新注册监控）、每日额度（三个 Stepper：短视频默认 40 分钟、游戏 60 分钟、视频号 20 分钟；≤0 表示不限）、监控注册状态与「重新注册监控」、视频号隧道开关与「只计量 / 超额丢包（阻断模式）」、视频号域名配置摘要。
   2. **报表**：今日账本（短视频/游戏分钟数、视频号活跃分钟与查询计数、规则模式）、阈值事件最近记录（新的在前，最多 100 条）、「发送测试推送」。
   3. **设置**：推送配置（Bark Key、ntfy 主题、ntfy 服务器、企业微信 Key，「保存推送配置」）、App Group 存储状态与「重新读取 App Group 数据」、版本、系统信息、设备端说明/已知限制。
-- `AppModel.registerMonitoring()`：`stopMonitoring()` 后 `startMonitoring(.daily, during: 每日 00:00–23:59 repeats, events:)`，事件名为 `shortVideo` / `games`，阈值为对应配额分钟；选择集为空的事件跳过；两个事件都为空时仍注册空 events 的日程以驱动 Monitor 的日重置。
+- `AppModel.registerMonitoring()`：`stopMonitoring()` 后 `startMonitoring(.daily, during: 每日 00:00–00:00 全天 repeats, events:)`，事件名为 `shortVideo` / `games`，阈值为对应配额分钟；选择集为空的事件跳过；两个事件都为空时仍注册空 events 的日程以驱动 Monitor 的日重置。
 - `TunnelControl`：封装 `NETunnelProviderManager`（provider = `com.sjcj.guard.GuardIOS.TunnelExt`，serverAddress `GuardApp`，描述 `视频号计量隧道`），首次开启会弹系统「允许添加 VPN 配置」。
 - **通知授权**：`GuardIOSApp.swift` 的 `GuardAppDelegate.application(_:didFinishLaunchingWithOptions:)` 在启动时调用 `UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge])`，为 Monitor / Tunnel 发出的本地通知取得权限（首启弹窗）。该文件近期被并发修改，构建前请确认该调用仍在。
 

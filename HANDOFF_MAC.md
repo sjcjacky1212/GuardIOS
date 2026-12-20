@@ -48,7 +48,7 @@ git --version
    - `com.sjcj.guard.GuardIOS.ShieldExt`（ShieldConfiguration 扩展；ShieldAction 文件暂时挂在同 target 编译但未声明为 principal）
    - `com.sjcj.guard.GuardIOS.TunnelExt`（NEPacketTunnelProvider 扩展）
 4. 为这些 App ID 开启 Capability（与 `project.yml` 的 entitlements 对应）：
-   - GuardIOS：**Family Controls** + **App Groups**
+   - GuardIOS：**Family Controls** + **App Groups** + **Network Extensions → Packet Tunnel**（主 App 调 `NETunnelProviderManager`，Apple 要求 host App 也带该 entitlement）
    - MonitorExt：**Family Controls** + **App Groups**
    - ShieldExt：**App Groups**
    - TunnelExt：**Network Extension → Packet Tunnel** + **App Groups**
@@ -118,7 +118,7 @@ Xcode 里：
 | 工程描述 | `project.yml`（XcodeGen；本地 SwiftPM 包 `GuardCore` 以 `packages: GuardCore: { path: GuardCore }` + 4 target 依赖引入；`resources: config/finder_domains.json` → App bundle） |
 | 域名配置 | `config/finder_domains.json`（初版，两域名，未校准） |
 | App Group 共享 key | `GuardIOS/App/FinderModels.swift` 的 `SharedKeys`：`selection`、`quota_short_minutes`/`quota_games_minutes`/`quota_finder_minutes`（≤0=不限）、`bark_key`/`ntfy_topic`/`wecom_key`/`ntfy_server`、`tunnel_enabled`、`rule_mode`（meter/block）、`ledger`、`events`、`pending_pushes`、`threshold_events`、`finder_domains_json`、`finder_domains_remote_url` |
-| DeviceActivity 名 | 日程 `daily`（00:00–23:59 repeats）；事件 `shortVideo`、`games` |
+| DeviceActivity 名 | 日程 `daily`（00:00–00:00 全天 repeats）；事件 `shortVideo`、`games` |
 | 推送 | Bark（api.day.app GET）、ntfy（POST）、企业微信 markdown webhook；Monitor 到额/预警写 `pending_pushes`，Tunnel 常驻进程每 30s 轮询发送；主 App 前台可补报 |
 
 ## 6. 已解决的历史问题（新 agent 须知，不要再踩）

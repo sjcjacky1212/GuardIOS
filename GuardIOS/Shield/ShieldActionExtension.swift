@@ -9,8 +9,11 @@
 
 import ManagedSettingsUI
 import ManagedSettings
-import FamilyControls
 import UIKit
+
+// 注：ApplicationToken / ActivityCategoryToken / WebDomainToken 属于 ManagedSettings 模块
+// （developer.apple.com/documentation/managedsettings/applicationtoken），不属于 FamilyControls。
+// 本文件已 import ManagedSettings，不要 import FamilyControls（ShieldExt 无 family-controls entitlement）。
 
 final class ShieldActionExtension: ShieldActionDelegate {
 

@@ -481,9 +481,11 @@ final class AppModel: ObservableObject, @unchecked Sendable {
             )
         }
 
+        // 全天日程：Apple 的写法是 start 00:00 / end 00:00（repeats=true 表示每天的全天区间）。
+        // 之前用 end 23:59 会在 23:59:00–23:59:59 留出空档，导致次日 intervalDidStart（日重置/解锁的唯一入口）可能不触发。
         let schedule = DeviceActivitySchedule(
             intervalStart: DateComponents(hour: 0, minute: 0),
-            intervalEnd: DateComponents(hour: 23, minute: 59),
+            intervalEnd: DateComponents(hour: 0, minute: 0),
             repeats: true
         )
 

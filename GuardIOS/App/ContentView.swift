@@ -197,7 +197,7 @@ struct ControlTabView: View {
 
     private func quotaRow(for category: QuotaCategory) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Stepper(value: quotaBinding(category), in: -10...600, step: 5) {
+            Stepper(value: quotaBinding(category), in: -10...600, step: 1) {
                 HStack {
                     Text(category.title)
                     Spacer()

@@ -768,7 +768,8 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
         var out: [String] = []
         for item in arr {
             guard (item["date"] as? String) == date else { continue }
-            let t = item["timestamp"] as? Double ?? 0
+            // JSON 里的数字可能被解析成 NSNumber（整数值如 0 不是 Double），统一走 NSNumber.doubleValue。
+            let t = (item["timestamp"] as? NSNumber)?.doubleValue ?? 0
             let ts = Date(timeIntervalSince1970: t)
             let msg = (item["message"] as? String) ?? ""
             if !msg.isEmpty { out.append(TunnelDate.timeString(ts) + " " + msg) }
@@ -815,7 +816,7 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
         var out: [PendingPush] = []
         for item in arr {
             guard let t = item["title"] as? String, let b = item["body"] as? String else { continue }
-            let at = (item["at"] as? Double) ?? 0
+            let at = (item["at"] as? NSNumber)?.doubleValue ?? 0
             out.append(PendingPush(title: t, body: b, at: at))
         }
         return out

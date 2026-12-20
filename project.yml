@@ -67,10 +67,14 @@ targets:
         PRODUCT_NAME: GuardIOS
         INFOPLIST_FILE: GuardIOS/App/Info.plist
         CODE_SIGN_ENTITLEMENTS: GuardIOS/App/GuardIOS.entitlements
+    # 主 App 也会调用 NETunnelProviderManager（saveToPreferences / startVPNTunnel），
+    # 该 API 要求 host App 同样带 networkextension entitlement（Apple 文档：NETunnelProviderManager 类说明）。
     entitlements:
       path: GuardIOS/App/GuardIOS.entitlements
       properties:
         com.apple.developer.family-controls: true
+        com.apple.developer.networking.networkextension:
+          - packet-tunnel-provider
         com.apple.security.application-groups:
           - group.com.sjcj.guard
     # target 依赖默认以 embed 方式加入：app-extension → PlugIns，framework → Frameworks
@@ -127,6 +131,8 @@ targets:
     platform: iOS
     sources:
       - path: GuardIOS/Shield
+        excludes:
+          - ShieldActionExtension.swift
     info:
       path: GuardIOS/Shield/Info.plist
       properties:

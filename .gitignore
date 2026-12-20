@@ -54,3 +54,6 @@ GuardIOS/Shield/Info.plist
 GuardIOS/Shield/ShieldExt.entitlements
 GuardIOS/Tunnel/Info.plist
 GuardIOS/Tunnel/TunnelExt.entitlements
+
+# 本地校验日志
+scripts/mac/verify_all.log
