@@ -226,7 +226,7 @@ final class AppModel: ObservableObject, @unchecked Sendable {
         let callback: CFNotificationCallback = { _, observer, name, _, _ in
             guard let observer = observer, let name = name else { return }
             let model = Unmanaged<AppModel>.fromOpaque(observer).takeUnretainedValue()
-            let raw = name as String
+            let raw = name.rawValue as String
             DispatchQueue.main.async {
                 if raw == LedgerStore.ledgerDidChangeName.rawValue { model.reloadLedger() }
                 else if raw == LedgerStore.eventDidChangeName.rawValue { model.reloadEvents() }
