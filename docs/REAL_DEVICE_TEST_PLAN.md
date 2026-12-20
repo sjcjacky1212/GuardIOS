@@ -348,3 +348,16 @@ grep -E "Guard|GuardTunnel|DeviceActivity|ManagedSettings|Shield|push|NXDOMAIN|i
 - 当前本机：无 Xcode、无 `iphoneos` SDK、`xcodebuild` 不可用、`swift test` 无 XCTest → 只能做无签名静态校验（`xcodegen generate`、`check_project.py`、`swiftc -parse`、`GuardCore/Scripts/run_smoke.sh`）。
 - Xcode 安装 = 用户登录 Apple ID 从 developer.apple.com/download/all/ 下载 `Xcode_16.4.xip`（详见 `MAC_PREP_REPORT.md` §5）。
 - 装好后先跑 `bash scripts/mac/xcode_ready_check.sh`；再 `bash scripts/mac/xcode_setup_after_install.sh --with-team <TeamID>`。
+## 附 E. Mac 上可先做的 W1 自测与 G0 预验证
+
+- **工具链自测（已在本机 CLT 实测通过）**：
+  ```bash
+  cd tools/w1
+  python3 make_demo_samples.py --out /tmp/w1_demo_out
+  python3 diff_domains.py --a /tmp/w1_demo_out/A --b /tmp/w1_demo_out/B --c /tmp/w1_demo_out/C \
+    --out /tmp/w1_demo_out/candidate.json
+  # 预期 candidate.channels_domains 含 finder.video.qq.com / wxfinder.qq.com / finder-api.weixin.qq.com / channels.weixin.qq.com
+  ```
+  （真抓包仍需 Windows 侧的 tshark/mitmproxy；Mac 上这两个工具未装。）
+- **G0 预验证（iPhone，约 5 分钟，不依赖 Xcode）**：装 AdGuard → DNS 保护 → 自定义过滤器加
+  `||finder.video.qq.com^`、`||channels.weixin.qq.com^` → 确认「视频号打不开、聊天/朋友圈/公众号正常」；这是 §7/§8 域名清单是否命中前提的快速验证（详见 `docs/W1_CALIBRATION.md` §2.4）。

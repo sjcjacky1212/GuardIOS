@@ -80,6 +80,25 @@ else
   say "⚠️ 无 xcodegen，跳过生成工程"
 fi
 
+say "== [2b] Swift 语法解析（swiftc -parse） =="
+run "swiftc -parse（App+Monitor+Shield+Tunnel 全部 .swift）" bash -c '/usr/bin/swiftc -parse GuardIOS/App/*.swift GuardIOS/Monitor/*.swift GuardIOS/Shield/*.swift GuardIOS/Tunnel/*.swift'
+
+say "== [2c] 生成工程核对 =="
+if [ -f GuardIOS.xcodeproj/project.pbxproj ]; then
+  if grep -q "ShieldActionExtension.swift" GuardIOS.xcodeproj/project.pbxproj; then
+    say "❌ 生成工程里仍引用了 ShieldActionExtension.swift（应被 excludes）"; FAILS=$((FAILS+1))
+  else
+    say "✅ ShieldExt 已排除 ShieldActionExtension.swift"
+  fi
+  if grep -q "com.apple.developer.networking.networkextension" GuardIOS/App/GuardIOS.entitlements 2>/dev/null; then
+    say "✅ 主 App entitlements 含 networkextension（packet-tunnel-provider）"
+  else
+    say "⚠️ 主 App entitlements 未见 networkextension（若尚未生成 entitlements 可忽略）"
+  fi
+else
+  say "⚠️ 未找到 GuardIOS.xcodeproj/project.pbxproj（xcodegen 未运行？）"
+fi
+
 say "== [3] GuardCore 冒烟 =="
 run "GuardCore 冒烟（Scripts/run_smoke.sh）" bash -c 'cd GuardCore && bash Scripts/run_smoke.sh'
 

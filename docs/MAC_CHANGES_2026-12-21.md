@@ -76,3 +76,17 @@ lead 已将第一轮改动提交为 `b51f38d`（GitHub Actions run 50661488678 s
 - `NEDNSSettings(servers:)` + `matchDomains = [""]`（没有 serverAddresses 属性）。
 
 验证：`tools/check_project.py` PASS 95 / FAIL 0 / WARN 5；`xcodegen generate` OK；`swiftc -parse` 19 文件 OK；`GuardCore/Scripts/run_smoke.sh` ALL OK。
+
+---
+
+## 第三轮（02:43 之后，仍在未装 Xcode 的 Mac 上做的事）
+
+lead 已在 Windows 提交本轮此前内容为 `2e81d99`（push 因网络波动暂未成功；本机无该对象、未 fetch）。
+
+改动：
+1. `GuardIOS/App/AppModel.swift` — `registerMonitoring()` 的任务链读写移到 `MainActor.run`（该类非 @MainActor，避免 `monitoringRegistrationTask` 跨线程竞态）；`scheduleMonitoringRefresh()` 的防抖任务也在 `@MainActor` 上创建。
+2. `GuardIOS/App/AppModel.swift` — **首次安装未授权时的误导性红字**：`monitoringError` 只在 `.denied`（拒绝/撤销）时提示；`selectionWarning`（「授权未通过：已选的应用凭证可能已失效…」）也只在 `.denied` 时提示，`.notDetermined`（从未授权）不提示（`init` 与 `refreshAuthorizationStatus` 两处同步）。
+3. `scripts/mac/verify_all.sh` — 新增 `swiftc -parse` 步骤与生成工程核对（ShieldExt 是否排除 ShieldActionExtension、主 App entitlements 是否含 networkextension）。
+4. `docs/REAL_DEVICE_TEST_PLAN.md` — 附 E：Mac 上可先做的 W1 工具自测（`make_demo_samples.py` + `diff_domains.py` 已实测通过）与 G0 AdGuard 预验证步骤。
+
+验证：`scripts/mac/verify_all.sh` 全绿；`check_project.py` PASS 95 / FAIL 0 / WARN 5；`swiftc -parse` 19 文件 OK；`GuardCore/Scripts/run_smoke.sh` ALL OK；W1 demo 自测产出 4 个候选域名。

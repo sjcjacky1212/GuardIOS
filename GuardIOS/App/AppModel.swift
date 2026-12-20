@@ -146,7 +146,7 @@ final class AppModel: ObservableObject, @unchecked Sendable {
         // 授权状态（先用局部变量，避免在全部存储属性初始化前访问 self）
         let initialAuthStatus = AuthorizationCenter.shared.authorizationStatus
         self.authorizationStatus = initialAuthStatus
-        if initialAuthStatus != .approved {
+        if initialAuthStatus == .denied {
             self.selectionWarning = "授权未通过：已选的应用凭证可能已失效，请重新授权后在选择器中重新勾选"
         } else {
             self.selectionWarning = nil
@@ -282,7 +282,8 @@ final class AppModel: ObservableObject, @unchecked Sendable {
 
     func refreshAuthorizationStatus() {
         authorizationStatus = AuthorizationCenter.shared.authorizationStatus
-        if authorizationStatus != .approved {
+        if authorizationStatus == .denied {
+            // 只有「拒绝/撤销」才提示凭证可能失效；首次未授权（notDetermined）不提示，避免首装误报。
             selectionWarning = "授权未通过：已选的应用凭证可能已失效，请重新授权后在选择器中重新勾选"
         } else {
             selectionWarning = nil
@@ -442,11 +443,14 @@ final class AppModel: ObservableObject, @unchecked Sendable {
     private var monitoringRefreshTask: Task<Void, Never>?
 
     private func scheduleMonitoringRefresh() {
-        monitoringRefreshTask?.cancel()
-        monitoringRefreshTask = Task { [weak self] in
-            try? await Task.sleep(nanoseconds: 500_000_000)
-            guard !Task.isCancelled else { return }
-            await self?.registerMonitoring()
+        Task { @MainActor [weak self] in
+            guard let self = self else { return }
+            self.monitoringRefreshTask?.cancel()
+            self.monitoringRefreshTask = Task { [weak self] in
+                try? await Task.sleep(nanoseconds: 500_000_000)
+                guard !Task.isCancelled else { return }
+                await self?.registerMonitoring()
+            }
         }
     }
 
@@ -458,16 +462,20 @@ final class AppModel: ObservableObject, @unchecked Sendable {
     private var monitoringRegistrationTask: Task<Void, Never>?
 
     /// 注册 DeviceActivity 每日日程 + 阈值事件。
-    /// - 需要授权 approved；未授权时记录 monitoringError 并返回。
+    /// - 需要授权 approved；未授权时停止旧监控并返回（仅在 .denied 时设置 monitoringError，notDetermined 不报错）。
     /// - 先 stopMonitoring() 再 startMonitoring(.daily, ...)；selection 为空的事件跳过；
     ///   两个事件都为空时仍以空 events 字典注册日程，以驱动 Monitor 的 intervalDidStart 日重置。
     func registerMonitoring() async {
-        let previous = monitoringRegistrationTask
-        let task = Task { [weak self] in
-            await previous?.value
-            await self?.performRegisterMonitoring()
+        // 对任务链的读写在 MainActor 上串行化（本类非 @MainActor，避免跨线程竞态）。
+        let task: Task<Void, Never> = await MainActor.run {
+            let previous = self.monitoringRegistrationTask
+            let t = Task { [weak self] in
+                await previous?.value
+                await self?.performRegisterMonitoring()
+            }
+            self.monitoringRegistrationTask = t
+            return t
         }
-        monitoringRegistrationTask = task
         await task.value
     }
 
@@ -480,7 +488,10 @@ final class AppModel: ObservableObject, @unchecked Sendable {
             center.stopMonitoring()
             DispatchQueue.main.async {
                 self.monitoringRegistered = false
-                self.monitoringError = "未授权（\(AppModel.authorizationText(status))），已停止旧监控"
+                // 未授权不是错误：仅当此前已授权过（现在是 revoked/denied）才提示，避免首装未授权时显示红色「错误」。
+                self.monitoringError = (status == .denied)
+                    ? "屏幕使用时间授权已被拒绝或撤销，请重新授权后重新注册监控"
+                    : nil
             }
             return
         }
