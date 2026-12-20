@@ -381,12 +381,12 @@ grep -E "Guard|GuardTunnel|DeviceActivity|ManagedSettings|Shield|push|NXDOMAIN|i
 - 额度 ≤ 0 = 不限。
 - `ledger` 由 Monitor 与 Tunnel 同时读-改-写存在并发覆盖（已知竞态，README §4.2）。
 - 扩展进程的通知权限与主 App 同属一个 App（App 级授权），但需真机确认（见 §6 失败排查）。
-- 2026-12-21 第 6/7 轮修复（已改，测试时按新行为预期）：
-  - **前台通知**：主 App 设了 `UNUserNotificationCenterDelegate`（`willPresent` → `.banner/.list/.sound/.badge`），App 在前台也会弹「GuardApp 预警/到额」横幅（不再被系统静默）。
-  - **Monitor 回调**：改用 `workQueue.sync` 串行执行（回调返回前完成），不再出现扩展被系统提前挂起导致 Shield/日志丢失。
+- 2026-12-21 第 6–9 轮行为修复（已改，测试时按新行为预期；细节见对应小节）：
+  - **Monitor 回调**：`workQueue.sync` 串行执行（回调返回前完成），不再出现扩展被系统提前挂起导致 Shield/日志丢失。
   - **Tunnel 读包循环**：`startPacketLoop()`（启动）+ `readPacketsOnce()`（继续）分离，`readLoopActive` 防止重复启动 —— 不会「只读一次就停」。
   - **Tab 刷新**：从报表/设置切回管控 Tab 会刷新账本/事件（不再只在首次 onAppear 刷新）。
-  - **DNS 地址**：接口地址 `10.8.0.1/32`，虚拟 DNS `10.8.0.2`（`includedRoutes = 10.8.0.2/32`，`NEDNSSettings(servers: ["10.8.0.2"])`）—— 发往 `10.8.0.2` 的 DNS 查询应进入 `packetFlow`；`finder_bytes_today` 应随视频号访问增长。
+  - **前台通知**与 **DNS 地址（10.8.0.2）**：见 §6 预期 / 失败排查 与 §7「隧道参数 / 验证 DNS 真的走隧道」。
+  - **Tunnel ledger 写入节流**：共享 `ledger` 每 30 秒写一次（finder 独立 key 仍 10 秒），与 Monitor 并发覆盖窗口更小；报表可能最多滞后 30 秒，点「刷新」即可。
 
 ## 附 D. 阻塞于 Xcode / 签名的项（当前 Mac 环境）
 

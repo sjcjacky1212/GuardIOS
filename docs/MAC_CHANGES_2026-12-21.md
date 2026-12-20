@@ -173,3 +173,10 @@ C) 真机首跑问题（详见 `docs/AUDIT_2026-12-21.md` 第二轮）：
 
 文档：`docs/PROJECT_CHECK.md` 重新生成确认行数与最新代码一致。
 验证：`tools/check_project.py` PASS 97 / FAIL 0 / WARN 3；`run_smoke.sh` ALL OK；`swiftc -parse` 19 文件 OK；`verify_all.sh` 全绿。
+
+---
+
+## 第十轮（03:55 之后，Windows lead：真机装好后第一次能跑起来）
+
+详见 `docs/AUDIT_2026-12-21.md` 第六轮：1 不成立（无 iOS 16 不支持 API：`.banner/.list` iOS 14+、单参 onChange iOS 14+、NavigationStack iOS 16+；无 iOS 17+ 专属 API）；2 不成立（不需要改 Info.plist）；3 一致且无循环引用（Package.swift `.iOS(.v16)` == project.yml 16.0；`UNUserNotificationCenter.delegate` 是 weak，GuardAppDelegate 由 @UIApplicationDelegateAdaptor 持有）。
+- 文档：`docs/REAL_DEVICE_TEST_PLAN.md` 附 C 的「第 6/7 轮修复」段移除与 §6/§7 重复的前台通知/DNS 细节，改为交叉引用；补第 9 轮 ledger 30 秒节流说明；无代码改动。
