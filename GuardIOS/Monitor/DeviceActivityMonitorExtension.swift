@@ -53,29 +53,42 @@ final class DeviceActivityMonitorExtension: DeviceActivityMonitor {
     private static let maxEvents = 100
     private static let maxPendingPushes = 30
 
-    private static let dateFormatter: DateFormatter = {
+    /// 每次新建（DateFormatter 非线程安全；串行队列也保证不会并发使用，见 `workQueue`）。
+    private static func todayString(_ date: Date) -> String {
         let f = DateFormatter()
         f.calendar = Calendar(identifier: .gregorian)
         f.locale = Locale(identifier: "en_US_POSIX")
         f.dateFormat = "yyyy-MM-dd"
-        return f
-    }()
+        return f.string(from: date)
+    }
 
     // MARK: - App Group
 
     /// App Group 读写统一走这里；suiteName 打开失败（entitlements 未生效）时降级 standard，不崩溃。
-    private lazy var defaults: UserDefaults = {
-        UserDefaults(suiteName: DeviceActivityMonitorExtension.appGroup) ?? UserDefaults.standard
-    }()
+    /// 用 static let（UserDefaults 本身线程安全；避免 lazy var 在多线程/扩展重建时的竞态）。
+    private static let defaults: UserDefaults = UserDefaults(suiteName: appGroup) ?? UserDefaults.standard
+
+    /// 所有回调的 work 都在这个串行队列上执行，保证对 App Group 的「读-改-写」不会交错
+    /// （DeviceActivity 可能在多个线程上同时回调；extension 也可能被系统在短时间内重建）。
+    private static let workQueue = DispatchQueue(label: "com.sjcj.guard.monitor.work")
 
     /// ManagedSettings 本扩展用到的 store：默认 store + 与主 App 约定的 named store（"guard"）。
     private var stores: [ManagedSettingsStore] {
         [ManagedSettingsStore(), ManagedSettingsStore(named: .init("guard"))]
     }
 
+    /// 实例访问器（沿用旧名）。
+    private var defaults: UserDefaults { Self.defaults }
+
     // MARK: - DeviceActivityMonitor 回调
 
+    // 回调本身只把 work 投递到串行队列（快返回，避免系统超时）。
+
     override func intervalDidStart(for activity: DeviceActivityName) {
+        Self.workQueue.async { [weak self] in self?.handleIntervalDidStart() }
+    }
+
+    private func handleIntervalDidStart() {
         let now = Date()
         // 次日 0 点解锁：清空所有 Shield 相关设置（默认 store 与 named store 都清）。
         for store in stores {
@@ -83,20 +96,26 @@ final class DeviceActivityMonitorExtension: DeviceActivityMonitor {
         }
         let d = defaults
         d.set(now, forKey: Keys.lastIntervalStart)
-        let today = DeviceActivityMonitorExtension.dateFormatter.string(from: now)
+        let today = Self.todayString(now)
         clearNotifiedKeys(prefix: Keys.notifiedPrefix, keepingSuffix: today, defaults: d)
         writeFreshLedger(today: today, now: now)
         postDarwin("GuardLedgerDidChange")
     }
 
     override func intervalDidEnd(for activity: DeviceActivityName) {
-        defaults.set(Date(), forKey: Keys.lastIntervalEnd)
+        Self.workQueue.async { [weak self] in
+            self?.defaults.set(Date(), forKey: Keys.lastIntervalEnd)
+        }
     }
 
     override func eventDidReachThreshold(_ event: DeviceActivityEvent.Name, activity: DeviceActivityName) {
         let raw = event.rawValue
+        Self.workQueue.async { [weak self] in self?.handleEventDidReachThreshold(raw: raw) }
+    }
+
+    private func handleEventDidReachThreshold(raw: String) {
         let now = Date()
-        let today = DeviceActivityMonitorExtension.dateFormatter.string(from: now)
+        let today = Self.todayString(now)
 
         // 1) 上锁（每次到达都幂等重写）。
         lock(rawEvent: raw)
@@ -121,15 +140,20 @@ final class DeviceActivityMonitorExtension: DeviceActivityMonitor {
         // 4) 防抖：同一天同一事件只发一次本地通知与一条 pending push。
         guard !defaults.bool(forKey: dedupKey) else { return }
         defaults.set(true, forKey: dedupKey)
-        postLocalNotification(title: text.title, body: text.body, identifier: "guard." + raw)
+        // identifier 带日期（notifiedKey）：否则次日同 identifier 会替换掉上一天已送达的通知。
+        postLocalNotification(title: text.title, body: text.body, identifier: "guard." + raw + "." + today)
         enqueuePendingPush(title: text.title, body: text.body, at: now)
         postDarwin("GuardLedgerEventDidChange")
     }
 
     override func eventWillReachThresholdWarning(_ event: DeviceActivityEvent.Name, activity: DeviceActivityName) {
         let raw = event.rawValue
+        Self.workQueue.async { [weak self] in self?.handleEventWillReachThresholdWarning(raw: raw) }
+    }
+
+    private func handleEventWillReachThresholdWarning(raw: String) {
         let now = Date()
-        let today = DeviceActivityMonitorExtension.dateFormatter.string(from: now)
+        let today = Self.todayString(now)
         // 注意：80% 预警只通知、不上锁；上锁只发生在 eventDidReachThreshold。
         appendThresholdLog(rawEvent: raw + ".warning", at: now, date: today)
 
@@ -148,9 +172,10 @@ final class DeviceActivityMonitorExtension: DeviceActivityMonitor {
         guard !defaults.bool(forKey: dedupKey) else { return }
         defaults.set(true, forKey: dedupKey)
 
-        let title = "GuardApp 预警：已用 80%"
+        // 与 Tunnel 的「GuardApp 预警：视频号已用 80%」区分：按类别分别命名。
+        let title = "GuardApp 预警：\(label)已用 80%"
         let body = "\(label)今日额度已用 80%，即将上锁"
-        postLocalNotification(title: title, body: body, identifier: "guard.warning." + raw)
+        postLocalNotification(title: title, body: body, identifier: "guard.warning." + raw + "." + today)
         enqueuePendingPush(title: title, body: body, at: now)
     }
 
@@ -167,7 +192,7 @@ final class DeviceActivityMonitorExtension: DeviceActivityMonitor {
     }
 
     private func notifiedKey(_ suffix: String) -> String {
-        let today = DeviceActivityMonitorExtension.dateFormatter.string(from: Date())
+        let today = Self.todayString(Date())
         return Keys.notifiedPrefix + suffix + "_" + today
     }
 

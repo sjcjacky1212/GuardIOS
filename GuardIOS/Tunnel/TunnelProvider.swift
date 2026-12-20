@@ -37,7 +37,7 @@
 //      后台静默刷新会高估。M2 真机阶段再决定是否上全流量隧道 + 字节计量。
 //   2. 封禁是 DNS 层拦截（NXDOMAIN）：视频号 App 在额度用完后的新域名解析失败 → 加载失败；
 //      已缓存的 IP/已建立连接（或 IP 直连、DoH）无法靠 DNS 拦截 → 存在漏网。
-//   3. 隧道只含 IPv4 DNS（含 "fe80::…" booster 地址以便系统在 AAAA 查询时也走 IPv4 路径）；doH/DoT 的 App
+//   3. 隧道只含 IPv4 DNS（NEDNSSettings(servers: ["10.8.0.1"])，matchDomains = [""]；没有 IPv6 DNS/booster）；doH/DoT 的 App
 //      （如某些浏览器/系统私有 DNS）不会经过本隧道。
 //   4. 子域名/别名：DomainMatcher 覆盖 suffix 形式；CNAME 链命中亦计入。SNI 解析（SNIParser）在 DNS-only
 //      设计下没有全流量数据可解析，未接入（GuardCore.SNIParser 留给将来全流量版本）。
@@ -164,14 +164,14 @@ private enum DNSUpstream {
                 }
             }
             guard sent == packet.count else { continue }
-            // 轮询等待（poll 用毫秒；收到其它响应用事务 ID 校验）
+            // 轮询等待（poll 用毫秒；收到其它响应用事务 ID 校验）。
+            // 只累计真正「超时无数据」的时间：poll 返回 > 0 立即有数据，不应计入等待预算。
             var waited: Int32 = 0
             while waited < timeoutMs {
                 var pfd = pollfd(fd: fd, events: Int16(POLLIN), revents: 0)
                 let slice: Int32 = 300
                 let pr = poll(&pfd, 1, slice)
-                waited += slice
-                if pr <= 0 { continue }
+                if pr <= 0 { waited += slice; continue }
                 let n = recvfrom(fd, &buf, buf.count, 0, nil, nil)
                 guard n >= 12 else { continue }
                 // 校验 DNS 事务 ID 与查询一致
@@ -206,7 +206,7 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
     // MARK: 状态（全部在 netQueue 上访问；定时器事件与网络回调都分发到 netQueue）
 
     private let netQueue = DispatchQueue(label: "com.sjcj.guard.tunnel.net")
-    private let upstreamQueue = DispatchQueue(label: "com.sjcj.guard.tunnel.upstream")
+    private let upstreamQueue = DispatchQueue(label: "com.sjcj.guard.tunnel.upstream", attributes: .concurrent)
     private let timerQueue = DispatchQueue(label: "com.sjcj.guard.tunnel.timer")
 
     private lazy var defaults: UserDefaults = {
@@ -214,6 +214,8 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
     }()
 
     private var running = false
+    /// readPackets 循环是否已启动（startTunnel 可能在 reasserting/路由变化时被再次调用，不能重复启动循环）。
+    private var readLoopActive = false
 
     private var config: TunnelConfig
     private var matcher: DomainMatcher
@@ -278,8 +280,9 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
             }
             self.netQueue.async {
                 guard self.running else { return }
+                // 重连/路由变化时 startTunnel 可能被再次调用：已有循环/定时器则不要重启（maintenanceTimer 自身会重建）。
                 self.startPacketLoop()
-                self.startMaintenanceTimer()
+                if self.maintenanceTimer == nil { self.startMaintenanceTimer() }
                 self.persistState(now: Date(), force: true)
                 tunnelLog("tunnel started")
             }
@@ -346,6 +349,9 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
     // MARK: - 生命周期：读包循环 / 定时器
 
     private func startPacketLoop() {
+        // 防止重复启动：只有当前没有活跃循环时才读包（重连/路由变化时 startTunnel 会再次调用）。
+        guard !readLoopActive else { return }
+        readLoopActive = true
         packetFlow.readPackets { [weak self] packets, protocols in
             guard let self = self else { return }
             self.netQueue.async {
@@ -373,6 +379,9 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
         let now = Date()
         resetDailyStateIfNeeded(now: now)
         minuteRollover(now: now)
+        // 每秒检查一次 80%/100% 事件（幂等：由 warningFiredDate / lastFinderEventDate 防抖；
+        // 原来只在分钟切换时检查，事件最多延迟 1 分钟）。
+        checkFinderQuotaEvents(now: now)
         if now.timeIntervalSince(lastMaintenance) >= 10 {
             lastMaintenance = now
             loadConfigIfChanged()
@@ -393,6 +402,7 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
     private func teardownLocked() {
         maintenanceTimer?.cancel()
         maintenanceTimer = nil
+        readLoopActive = false
         session?.invalidateAndCancel()
         session = nil
         pushInFlight.removeAll()
@@ -429,10 +439,10 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
         }
     }
 
-    /// 在 upstreamQueue 上向上游转发查询（阻塞 poll 不占用 netQueue），完成后回到 netQueue 记录/回注。
+    /// 在并发队列上向上游转发查询（阻塞 poll 不占用 netQueue；并发以免慢查询排队），完成后回到 netQueue 记录/回注。
     private func forwardUpstream(_ parsed: ParsedPacket, queryHit: Bool, normalized: String, now: Date) {
         let query = Data(parsed.payload)
-        upstreamQueue.async { [weak self] in
+        upstreamQueue.async(flags: .concurrent) { [weak self] in
             guard let self = self else { return }
             guard let upstream = DNSUpstream.query(parsed.payload) else {
                 tunnelLog("DNS upstream failed for \(normalized)")
@@ -623,8 +633,9 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
             recordFinderEvent(level: "warning", date: today, now: now,
                               message: "视频号今日活跃 \(used)/\(quota) 分钟（80% 预警）")
             let body = "视频号今日额度已用 80%（\(used)/\(quota) 分钟）"
-            postLocalNotification(title: "GuardApp 预警：已用 80%", body: body, identifier: "guard.finder.warning." + today)
-            enqueuePendingPush(title: "GuardApp 预警：已用 80%", body: body, at: now)
+            // 与 Monitor 的「GuardApp 预警：短视频/游戏已用 80%」区分：视频号单独命名。
+            postLocalNotification(title: "GuardApp 预警：视频号已用 80%", body: body, identifier: "guard.finder.warning." + today)
+            enqueuePendingPush(title: "GuardApp 预警：视频号已用 80%", body: body, at: now)
         }
     }
 
@@ -991,6 +1002,11 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
                 guard error == nil, let data = data, data.count > 0, data.count < 256 * 1024 else { return }
                 if let http = response as? HTTPURLResponse, !(200...299).contains(http.statusCode) { return }
                 guard let candidate = try? GuardConfig.decode(data) else { return }
+                // 应用前校验：非法配置（空域名/坏域名字符/阈值<=0）不得写入 App Group（ConfigStore.validate）。
+                if let reason = ConfigStore.validate(candidate) {
+                    tunnelLog("remote config rejected: \(reason)")
+                    return
+                }
                 // 版本不降级：仅当新版本号大于等于当前版本才应用（等于时也允许修复内容）。
                 if candidate.configVersion < self.config.guardConfig.configVersion { return }
                 self.defaults.set(data, forKey: AppGroupKeys.finderDomainsJSON)

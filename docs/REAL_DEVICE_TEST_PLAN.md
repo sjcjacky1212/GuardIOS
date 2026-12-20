@@ -28,6 +28,11 @@ xcrun devicectl device console --device "$ID" 2>&1 | tee /tmp/guardios_console.l
 
 **App Group 容器导出（查看 plist 真实值）**
 
+- 方式一（推荐，命令行）：`xcrun devicectl device info apps --device "$ID" --json-output /tmp/apps.json` 找到 `com.sjcj.guard.GuardIOS` 的 bundle 容器/数据容器路径（`dataContainer`），然后
+  `xcrun devicectl device copy from --device "$ID" --domain-type appDataContainer --domain-identifier com.sjcj.guard.GuardIOS --source "Library/Preferences/group.com.sjcj.guard.plist" --destination /tmp/guardios_payload.plist`
+  （`devicectl device copy from --help` 确认 domain 参数名；Xcode 16 起支持）。拿到后用 `plutil -p /tmp/guardios_payload.plist`。
+- 方式二（Xcode GUI）：
+
 Xcode → Window → Devices and Simulators → 选 iPhone → 选 GuardIOS → **Download Container** → 解压 `.xcappdata` →
 `plutil -p extract/AppData/Library/Preferences/group.com.sjcj.guard.plist`
 （Data 值显示为 `<…>`；用 `plutil -convert json` 或 `xxd`/`python3 -m json.tool` 看内容。）
@@ -103,7 +108,7 @@ Xcode → Window → Devices and Simulators → 选 iPhone → 选 GuardIOS → 
 **预期**
 - 2 分钟内（DeviceActivity 触发有系统延迟，可能 2–5 分钟）：抖音图标变暗 / 打开显示遮罩。
 - App Group `quota_short_minutes` = `2`（Int）。
-- App Group `threshold_events`（`Data` JSON 数组）含：`{"event":"shortVideo","at":<unix秒>,"date":"yyyy-MM-dd"}`（新在前，最多 200）。
+- App Group `threshold_events`（`Data` JSON 数组）含：`{"event":"shortVideo","at":<unix秒>,"date":"yyyy-MM-dd"}`（**追加，最旧在前**——Monitor 用 `list.append`；最多 200 条，超出删最旧）。注意与 `events`（新在前）顺序相反。
 - App Group `events`（`Data` JSON 数组）含：`category:"shortVideo", level:"exceeded", message:"短视频今日额度已用完，已上锁"`。
 - App Group `notified_shortVideo_<yyyy-MM-dd>` = `true`（防抖键）。
 - App Group `ledger`（`Data` JSON）`shortVideoMinutes` = 2（到额时按额度写入）、`shortVideoLimitMinutes` = 2、`date` = 今天。
@@ -116,7 +121,7 @@ Xcode → Window → Devices and Simulators → 选 iPhone → 选 GuardIOS → 
 
 **通过判据**：打开抖音出现遮罩（文案见 §4）；`threshold_events` 有 `shortVideo`；`events` 有 `exceeded`。
 - 失败排查：
-  - 没有 `threshold_events` → Monitor 回调没触发：看 §1 授权、§0 的通知权限、`selection` 是否包含抖音；`notified_*` 是否被清掉；`registerMonitoring` 是否成功（管控页「重新注册监控」按钮）。
+  - 没有 `threshold_events` → Monitor 阈值回调没触发：看 §1 授权、`selection` 是否包含抖音、`quota_short_minutes` 是否设对、`registerMonitoring` 是否成功（管控页「重新注册监控」按钮）。**通知权限只影响本地通知是否显示，不影响阈值回调/日志**。
   - 有 `threshold_events` 但没遮罩 → `selection` 解码失败（`lock()` 会 `guard let selection = loadSelection() else { return }`）；或 token 失效。
   - 上锁后**杀 App 或重装**：抹除设置会丢失 `shield` 状态；重新跑 §3。
 
@@ -135,7 +140,7 @@ Xcode → Window → Devices and Simulators → 选 iPhone → 选 GuardIOS → 
 - 副标题：**「明天 0 点自动解锁，或联系管理员」**
 - 主按钮：**「知道了」**（蓝色背景白字）；**无次按钮**。
 - 图标：沙漏（`hourglass`），背景 `systemMaterial` 模糊。
-- 点「知道了」：**遮罩关闭但 App 仍被锁**（ShieldAction 未挂载 → 点按钮由系统处理关闭遮罩；再次打开会再显示）。
+- 点「知道了」的行为：**待真机验证**——当前 ShieldExt 只声明了 ShieldConfigurationExtension（Info.plist 无 ShieldAction 的 NSExtensionPointIdentifier，`ShieldActionExtension.swift` 只是保留文件、未挂载），按钮点击由系统默认处理；预期关闭遮罩但 App 仍受 Shield 限制。实测后记录。
 
 **Console 关键字**
 - `ShieldConfigurationExtension`、`ManagedSettingsUI`、`ShieldConfiguration`
@@ -195,7 +200,7 @@ Xcode → Window → Devices and Simulators → 选 iPhone → 选 GuardIOS → 
 
 **通过判据**：通知出现；`events` 有 `warning`；此时 App 未被锁。
 
-**失败排查**：没有通知 → 设置→通知→使用管控 是否允许；是否被专注模式/静音；`notified_*` 键是否已存在（当天已发过）。通知权限是 App 级（扩展与主 App 同 App），但扩展进程发通知需真机确认；若 `withCompletionHandler: nil` 的 error 被吞，可在 Console 搜 `UNUserNotificationCenter` 看系统拒绝记录。
+**失败排查**：没有通知 → 看 设置→通知→使用管控 是否允许（通知权限只影响通知显示，不影响 `events`/`threshold_events` 写入）；先看 `events` 里是否有 `level:"warning"`、`notified_shortVideo.warning_<today>` 是否已为 true（当天发过则不再发）。专注模式/静音只影响响铃方式，不阻止通知写入通知中心（可在通知中心查看）。
 
 **阻塞**：`[X]`
 
@@ -307,6 +312,30 @@ Xcode → Window → Devices and Simulators → 选 iPhone → 选 GuardIOS → 
 **阻塞**：`[X]`
 
 ---
+
+
+## 附 F. 路由切换 / reasserting（隧道稳定性）验证
+
+适用场景：Wi-Fi ↔ 蜂窝切换、VPN 配置被系统重新评估（`NEVPNStatus.reasserting`）、网络变化触发 `startTunnel` 再次调用。
+
+**操作**
+1. 打开视频号隧道（§7），确认状态「已连接」。
+2. 开飞行模式 5 秒后关闭 / 切 Wi-Fi ↔ 蜂窝；观察 App 内 VPN 状态文案（`连接中…`/`重新连接中…`/`已连接`）。
+3. 再刷 1–2 分钟视频号。
+4. 看 `设置 → 通用 → VPN与设备管理` 里隧道状态。
+
+**预期**
+- 状态出现 `reasserting`（App 里显示「重新连接中…」）并在网络恢复后回到 `已连接`，无需手动重开。
+- **不重复启动 readPackets 循环**：Console 里 `tunnel started` 不会在短时间内刷屏（Tunnel 用 `readLoopActive` 防重复；`teardownLocked` 复位）。
+- `finder_active_minutes_today` 继续增长（或跨日归零），不出现分钟暴涨（重复计数）。
+
+**Console 关键字**
+- `GuardTunnel`：`tunnel started`、`stopTunnel reason`、`setTunnelNetworkSettings failed`
+- `log stream --device "$ID" --predicate 'process == "TunnelExt"'`；同时看 `NEVPNStatusDidChange` 的系统日志。
+
+**通过判据**：网络恢复后自动重连成功；视频号计量不中断；无重复循环导致的异常计数。
+
+**排查**：反复 `tunnel started` → 看是否 `readLoopActive` 逻辑未生效（代码改动点见 `docs/MAC_CHANGES_2026-12-21.md` 第二轮）；一直 `连接中…` → 看 Console `setTunnelNetworkSettings failed` / 主 App 的 NetworkExtension entitlement。
 
 ## 附 A. 每项测试的 App Group 键核对表（写完后可直接 `plutil -p` 查）
 

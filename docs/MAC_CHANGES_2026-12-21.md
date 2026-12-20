@@ -90,3 +90,14 @@ lead 已在 Windows 提交本轮此前内容为 `2e81d99`（push 因网络波动
 4. `docs/REAL_DEVICE_TEST_PLAN.md` — 附 E：Mac 上可先做的 W1 工具自测（`make_demo_samples.py` + `diff_domains.py` 已实测通过）与 G0 AdGuard 预验证步骤。
 
 验证：`scripts/mac/verify_all.sh` 全绿；`check_project.py` PASS 95 / FAIL 0 / WARN 5；`swiftc -parse` 19 文件 OK；`GuardCore/Scripts/run_smoke.sh` ALL OK；W1 demo 自测产出 4 个候选域名。
+
+---
+
+## 第四轮（02:49 lead 10 条 + 任务 B）
+
+- 详见 `docs/AUDIT_2026-12-21.md`（10 条结论、文件:行、核对理由）。
+- 修改：`GuardIOS/Monitor/DeviceActivityMonitorExtension.swift`、`GuardIOS/Tunnel/TunnelProvider.swift`、`GuardIOS/App/AppModel.swift`、`docs/REAL_DEVICE_TEST_PLAN.md`、`README.md`；新增 `docs/AUDIT_2026-12-21.md`。
+- Monitor：static defaults + 每次新建 DateFormatter + 私有串行 workQueue；通知 identifier 带日期；80% 标题按类别区分（与 Tunnel 视频号标题区分）。
+- Tunnel：readLoopActive 防重复 readPackets；upstreamQueue 并发 + poll 计时只算超时；tick 每秒 checkFinderQuotaEvents；远程配置先 ConfigStore.validate。
+- AppModel：sendCatchUpPushIfNeeded 用 tunnel.currentStatus() 同步判断、失败清 push_catchup_date 标记、只在前台触发。
+- 文档：threshold_events 最旧在前；删除错误的通知/专注模式说法；ShieldAction 待真机验证；新增 reasserting 验证节；devicectl copy from 导出；README §8 第 6 条（及第 4 条过时的 booster 描述）改为与实现一致。

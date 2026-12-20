@@ -250,9 +250,9 @@ xcodebuild -project GuardIOS.xcodeproj -scheme GuardIOS -configuration Debug \
 1. **DNS-only 隧道**：只接管 DNS（IPv4/UDP 53），不做用户态 TCP 转发，不接管普通流量。
 2. **无全流量字节计量**：与路线 §4.1 的字节级计量不同，拿不到视频流字节；视频号分钟账 = 「该 60 秒内是否有命中视频号域名的 DNS 查询」的近似值（`ActiveMinuteBucket(bytesPerBucket: 1)`）。DNS 缓存（TTL 内不重复查询）会低估，后台静默刷新会高估；`config/finder_domains.json` 的 `byte_threshold_per_min` 目前未被 Tunnel 使用。是否升级为全流量隧道 + 字节计量（并接入 `SNIParser`）留待 M2 真机阶段评估。
 3. **拦截是 DNS 层 NXDOMAIN**：超额后视频号的新域名解析失败 → 加载失败/转圈；已缓存的 IP、已建立的连接、IP 直连、DoH/DoT（系统私有 DNS、部分浏览器）不经过本隧道，存在漏网。
-4. **IPv6 未接管**：隧道只配 IPv4 地址和 IPv4 DNS（`10.8.0.1`），IPv6 查询被丢弃；`dns.serverAddresses` 追加了一个链路本地地址 `fe80::1` 作 booster（让系统在 AAAA 查询时仍走 IPv4 DNS，避免解析整体失败），IPv6-only 网络下的行为需真机确认；IPv6 侧的视频号流量不计不拦。
+4. **IPv6 未接管**：隧道只配 IPv4 地址（`10.8.0.1/32`）和 IPv4 DNS（`NEDNSSettings(servers: ["10.8.0.1"])` + `matchDomains = [""]`，系统把所有域名的 DNS 查询交给它），IPv6 侧的 DNS 查询与流量不计不拦；IPv6-only 网络下的行为需真机确认。
 5. **QUIC/ECH**：不接管 UDP 443，QUIC 流量本身不经隧道；本实现不对 QUIC 做 SNI 解析。ECH 会把 SNI 换成外层 public_name，`SNIParser` 也只能拿到外层域名（隧道目前未使用 SNIParser）。UDNS/DoH 绕过同理。
-6. **性能**：上游 DNS 查询在 netQueue 上同步完成（每个上游最多 1.5 s，两个上游合计最多约 3 s）：极端丢包时会阻塞其它 DNS 查询的处理。
+6. **性能**：上游 DNS 查询在独立的并发队列（`upstreamQueue`）上异步完成，不在 netQueue 上阻塞，慢查询也不会排队等待其它查询（每个上游最多 1.5 s，两个上游合计最多约 3 s；poll 等待只累计真正超时无响应的时间）；netQueue 只做内存中的应答记录与回注。
 7. **扩展内存/生命周期限制**：Monitor / Tunnel 扩展由系统按需调度或常驻，内存受限；Monitor 全部同步、不在扩展内发网络请求（推送交给 Tunnel）。
 8. **时间精度**：短视频/游戏只有系统阈值事件（80% / 100%），没有逐 App 精确时长；账本中到额时已用分钟 = 额度。
 9. **通知**：本地通知依赖主 App 先请求通知权限；`GuardIOSApp.swift` 启动时会请求（首启弹窗），需真机确认已授权（见 HANDOFF M1）。

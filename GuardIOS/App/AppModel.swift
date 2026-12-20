@@ -254,12 +254,14 @@ final class AppModel: ObservableObject, @unchecked Sendable {
         refreshTunnelStatus()
         reloadLedger()
         reloadEvents()
-        if !TunnelControl.isConnected(tunnelStatus) {
-            sendCatchUpPushIfNeeded()
-        }
+        // 是否补报由 sendCatchUpPushIfNeeded 内部用 tunnel.currentStatus() 同步判断（不依赖可能过期的 @Published tunnelStatus）。
+        sendCatchUpPushIfNeeded()
     }
 
     /// 主 App 前台补报：仅当今天有超额事件且尚未补报过时才发送一条推送。
+    /// - VPN 状态用 `tunnel.currentStatus()` 同步判断（不依赖可能过期的 @Published tunnelStatus）。
+    /// - 发送失败时清除 `push_catchup_date` 标记，下次前台再试（避免失败后当天都不再补报）。
+    /// - 只在回到前台时触发（applicationDidBecomeActive / 启动 .task），Tab 切换不会触发。
     private func sendCatchUpPushIfNeeded() {
         let today = LedgerStore.todayKey()
         let exceededToday = recentEvents.filter { $0.date == today && $0.level == "exceeded" }
@@ -267,14 +269,22 @@ final class AppModel: ObservableObject, @unchecked Sendable {
         let markerKey = "push_catchup_date"
         if store.string(forKey: markerKey) == today { return }
         guard !pushConfig.barkKey.isEmpty || !pushConfig.ntfyTopic.isEmpty || !pushConfig.wecomKey.isEmpty else { return }
+        // 隧道已连接时由 Tunnel 进程发 pending_pushes，不需要主 App 补报。
+        guard tunnel.currentStatus() != .connected else { return }
         store.setString(today, forKey: markerKey)
         var lines: [String] = []
         for e in exceededToday.prefix(5) { lines.append("· \(e.categoryTitle)：\(e.message)") }
         let bodyText = lines.joined(separator: "\n")
         let requests = PushPayload.requests(config: pushConfig, title: "GuardIOS 今日到额补报", body: bodyText)
-        pushSender.send(requests) { success, failure, _ in
+        pushSender.send(requests) { [weak self] success, failure, _ in
             // 结果只打印；用户可在“报表”页手动发送测试推送核对通道。
             print("[AppModel] catch-up push attempted: \(requests.count) channel(s), success=\(success) failure=\(failure)")
+            if success == 0 && failure > 0 {
+                // 全部通道失败：清掉标记，下次前台再试。
+                DispatchQueue.main.async {
+                    self?.store.remove(forKey: markerKey)
+                }
+            }
         }
     }
 
