@@ -442,7 +442,7 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
     /// 在并发队列上向上游转发查询（阻塞 poll 不占用 netQueue；并发以免慢查询排队），完成后回到 netQueue 记录/回注。
     private func forwardUpstream(_ parsed: ParsedPacket, queryHit: Bool, normalized: String, now: Date) {
         let query = Data(parsed.payload)
-        upstreamQueue.async(flags: .concurrent) { [weak self] in
+        upstreamQueue.async { [weak self] in
             guard let self = self else { return }
             guard let upstream = DNSUpstream.query(parsed.payload) else {
                 tunnelLog("DNS upstream failed for \(normalized)")
