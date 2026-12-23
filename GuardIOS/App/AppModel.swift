@@ -189,14 +189,18 @@ final class AppModel: ObservableObject, @unchecked Sendable {
         self.finderMinutes = finderValue
         let sharedValue = hasOther ? store.int(forKey: SharedKeys.quotaOtherMinutes, default: SharedKeys.quotaShortMinutesDefault) : min(shortValue, finderValue)
         self.sharedOtherMinutes = sharedValue
-        if hasOther {
-            // 共用池是唯一入口：保证分项 key 与共用池一致。
+        // 共用池是唯一入口：保证分项 key 与共用池一致。旧版本（没有 quota_other_minutes）也要落盘，
+        // 否则 Monitor / Tunnel 读到的仍是旧分项值（例如自定义 short=2/finder=20 时 Tunnel 会用 20 阻挡）。
+        if hasOther || sharedValue != shortValue || sharedValue != finderValue {
             store.setInt(sharedValue, forKey: SharedKeys.quotaShortMinutes)
             store.setInt(sharedValue, forKey: SharedKeys.quotaFinderMinutes)
+            if !hasOther { store.setInt(sharedValue, forKey: SharedKeys.quotaOtherMinutes) }
         }
-        self.committedShortVideoMinutes = shortValue
+        if shortValue != sharedValue { self.shortVideoMinutes = sharedValue }
+        if finderValue != sharedValue { self.finderMinutes = sharedValue }
+        self.committedShortVideoMinutes = sharedValue
         self.committedGamesMinutes = games
-        self.committedFinderMinutes = finderValue
+        self.committedFinderMinutes = sharedValue
 
         // 推送配置（GuardCore.PushConfig：barkKey / ntfyTopic / wecomKey / ntfyServer）
         var pc = PushConfig(barkKey: store.string(forKey: SharedKeys.barkKey) ?? "",
@@ -790,7 +794,7 @@ extension QuotaCategory {
         case .shortVideo: return "短视频"
         case .games: return "游戏"
         case .finder: return "视频号"
-        case .sharedOther: return "其他共用"
+        case .sharedOther: return "其他共用（短视频 + 视频号）"
         }
     }
 }

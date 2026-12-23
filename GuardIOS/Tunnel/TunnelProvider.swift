@@ -71,6 +71,7 @@ private enum AppGroupKeys {
     /// 2026-12-22 与 Android 对齐：其他共用（短视频 + 视频号）35 分钟。
     static let quotaFinderMinutesDefault = 35
     static let quotaShortMinutes = "quota_short_minutes"
+    static let quotaShortMinutesDefault = 35
     static let ruleMode = "rule_mode"
     static let ruleModeMeter = "meter"
     static let ruleModeBlock = "block"
@@ -602,7 +603,7 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
     ///   • rule_mode == "meter"：只计量不拦截。
     /// 共用池额度（与 Android other_shared 对应）：iOS 可计量部分 = 短视频（阈值事件到额）+ 视频号活跃分钟。
     /// 用 ledger.shortVideoMinutes（仅到额时写入，按额度估算）与当前视频号活跃分钟估算已用。
-    private var otherSharedLimitMinutes: Int { config.quotaOtherMinutes > 0 ? config.quotaOtherMinutes : config.quotaFinderMinutes }
+    private var otherSharedLimitMinutes: Int { config.quotaOtherMinutes }
 
     private var otherSharedUsedMinutes: Int {
         let shortUsed = (readLedger()["shortVideoMinutes"] as? Int) ?? 0
@@ -718,8 +719,15 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
         if d.object(forKey: AppGroupKeys.quotaOtherMinutes) != nil {
             quotaOther = d.integer(forKey: AppGroupKeys.quotaOtherMinutes)
         } else {
-            // 旧数据没有 quota_other_minutes：沿用分项额度（可能是用户自定值）；显式 0 仍表示不限。
-            quotaOther = quota > 0 ? quota : AppGroupKeys.quotaFinderMinutesDefault
+            // 旧数据没有 quota_other_minutes：与 AppModel 迁移一致，取分项额度的较小者（App 显示的「其他共用」）。
+            // 显式 0（不限）也参与 min：min 为 0 即视为不限，不再回退默认 35。
+            let short: Int
+            if d.object(forKey: AppGroupKeys.quotaShortMinutes) != nil {
+                short = d.integer(forKey: AppGroupKeys.quotaShortMinutes)
+            } else {
+                short = AppGroupKeys.quotaShortMinutesDefault
+            }
+            quotaOther = min(short, quota)
         }
         let mode = d.string(forKey: AppGroupKeys.ruleMode) ?? AppGroupKeys.ruleModeMeter
         return TunnelConfig(guardConfig: cfg,

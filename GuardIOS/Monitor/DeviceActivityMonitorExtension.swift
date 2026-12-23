@@ -311,6 +311,14 @@ final class DeviceActivityMonitorExtension: DeviceActivityMonitor {
         return fallback
     }
 
+    /// 其他共用池限额（quota_other_minutes；旧版本没有该 key 时与 AppModel 迁移一致取 min(short, finder)）。
+    private func otherSharedLimitOrDefault() -> Int {
+        if defaults.object(forKey: Keys.quotaOtherMinutes) != nil { return defaults.integer(forKey: Keys.quotaOtherMinutes) }
+        let short = limitOrDefault(Keys.quotaShortMinutes, Keys.quotaShortMinutesDefault)
+        let finder = limitOrDefault(Keys.quotaFinderMinutes, Keys.quotaFinderMinutesDefault)
+        return min(short, finder)
+    }
+
     /// intervalDidStart 时写入“今日账本”：日期改为今天、短视频/游戏分钟清零、限额同步当前配置，
     /// 视频号字段在日期不是今天时清零（沿用 Tunnel 的字段结构）。
     private func writeFreshLedger(today: String, now: Date) {
@@ -319,7 +327,7 @@ final class DeviceActivityMonitorExtension: DeviceActivityMonitor {
         ledger["date"] = today
         ledger["shortVideoMinutes"] = 0
         ledger["gamesMinutes"] = 0
-        ledger["otherSharedLimitMinutes"] = limitOrDefault(Keys.quotaOtherMinutes, Keys.quotaShortMinutesDefault)
+        ledger["otherSharedLimitMinutes"] = otherSharedLimitOrDefault()
         ledger["shortVideoLimitMinutes"] = limitOrDefault(Keys.quotaShortMinutes, Keys.quotaShortMinutesDefault)
         ledger["gamesLimitMinutes"] = limitOrDefault(Keys.quotaGamesMinutes, Keys.quotaGamesMinutesDefault)
         ledger["finderLimitMinutes"] = limitOrDefault(Keys.quotaFinderMinutes, Keys.quotaFinderMinutesDefault)
@@ -345,7 +353,7 @@ final class DeviceActivityMonitorExtension: DeviceActivityMonitor {
             ledger["gamesMinutes"] = 0
         }
         ledger["shortVideoLimitMinutes"] = limitOrDefault(Keys.quotaShortMinutes, Keys.quotaShortMinutesDefault)
-        ledger["otherSharedLimitMinutes"] = limitOrDefault(Keys.quotaOtherMinutes, Keys.quotaShortMinutesDefault)
+        ledger["otherSharedLimitMinutes"] = otherSharedLimitOrDefault()
         ledger["gamesLimitMinutes"] = limitOrDefault(Keys.quotaGamesMinutes, Keys.quotaGamesMinutesDefault)
         ledger["finderLimitMinutes"] = limitOrDefault(Keys.quotaFinderMinutes, Keys.quotaFinderMinutesDefault)
         ledger["tunnelEnabledForFinder"] = d.bool(forKey: Keys.tunnelEnabled)

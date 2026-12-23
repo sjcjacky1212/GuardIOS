@@ -189,3 +189,39 @@ C) 真机首跑问题（详见 `docs/AUDIT_2026-12-21.md` 第二轮）：
 - `MAC_PREP_REPORT.md` 顶部新增「最新状态」段：GitHub main = `ee08bf1`（CI run 50672200797 success；前序 `933ff58`/`968a733`/`c4475e1`/`3e8cbf4` 等 success）；本地 PASS 97 / FAIL 0 / WARN 3；冒烟 34 断言 ALL OK；`swiftc -parse` 19 OK；`verify_all.sh` 全绿；**Xcode 仍未安装、真机未签名/未联调**；§2/§3 中的 95/0/5 等标注为当时值并改写；删掉「ShieldExt FC 规则改 WARN」的错误描述（最终为 FAIL 口径 + 已删 ShieldAction 的 import FamilyControls）。
 - 最终验证：`tools/check_project.py` PASS 97 / FAIL 0 / WARN 3；`GuardCore/Scripts/run_smoke.sh` ALL OK；`swiftc -parse` 19 文件 OK；`scripts/mac/verify_all.sh` 全绿（含 ShieldExt excludes、主 App networkextension、无 `async(flags:)` 三项核对）。
 - 最终结论：**没有未修的静态阻塞项**；剩余阻塞只有 ① 装 Xcode 16.4（需登录 Apple ID）② 真机签名 + HANDOFF_MAC §4 十项联调（需付费 Apple Developer 账号 + iPhone）③ W1 抓包/校准（Windows 侧）。工作区状态：13 个修改文件 + 8 个未跟踪目录/文件（`GuardCore/Scripts/`、`MAC_PREP_REPORT.md`、`docs/APPLE_DEVELOPER_SETUP.md`、`docs/AUDIT_2026-12-21.md`、`docs/MAC_CHANGES_2026-12-21.md`、`docs/MAC_CHECKLIST_MAP.md`、`docs/REAL_DEVICE_TEST_PLAN.md`、`scripts/`）；未 fetch/pull/push。
+
+---
+
+## Xcode 装好后的本地验证（2026-12-21 10:30）
+
+- 环境：Xcode 16.4 (16F6) + iOS 18.5 SDK（本机 Intel Mac）。
+- `xcodegen generate` → `xcodebuild -list`（4 targets / 5 schemes）✅；无签名编译 `xcodebuild ... -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO ... build` → **BUILD SUCCEEDED、0 error 0 warning**；`swift test` → **54 tests, 0 failures**；iOS 18.6 模拟器构建 + 安装 + 启动成功（无崩溃）。
+- 产物验证：`PlugIns/` 下有 3 个 appex；app bundle 含 `finder_domains.json`；各 Info.plist 的 NSExtension 键已用 `$(PRODUCT_MODULE_NAME)` 正确展开（`MonitorExt.DeviceActivityMonitorExtension` 等），MinimumOSVersion 16.0。
+- 真机前置仍未就绪：`DEVELOPMENT_TEAM` 为空、无签名证书、无 Apple ID 账号、未连接 iPhone。详见 `docs/AUDIT_2026-12-21.md` 第七轮与 `docs/REAL_DEVICE_TEST_PLAN.md` §0。
+- 文档已同步：MAC_PREP_REPORT 顶部「最新状态」、HANDOFF_MAC 顶部/§0、README 状态横幅/§5.2、REAL_DEVICE_TEST_PLAN 附 D 均更新为「Xcode 已装、本地构建/单测/模拟器通过；真机待签名」。
+
+---
+
+## 2026-12-23 同步 Android 版 f436ac8 / 831f43e（Windows lead 交办）
+
+背景：Windows 侧把 Android 版 GuardApp 2026-12-22 的新功能移植进 iOS 并推到 GitHub main（831f43e，含 f436ac8）：**「其他共用 35 分钟 + 游戏 20 分钟」共用池**（`QuotaCategory.sharedOther` = `other_shared`）、WeCom 纯文本、Monitor/Tunnel 共用池判定、GuardCore 55 测试；并把 Mac 本地 `~/GuardIOS` 同步到 origin/main。
+
+同步与验证（本机）：
+- `git fetch --depth 1 origin main` 在这台机器上会挂（已知），`origin/main` 已是 `831f43e`（`git log -1 origin/main` = `831f43e Fix AppModel init: avoid self before all stored properties initialized (Xcode 16.4 compile error)`）；工作区内容与 origin/main 一致（+ 本地 Mac-only 文档）。
+- `xcodegen generate` ✅；无签名 `xcodebuild`（generic/platform=iOS）**BUILD SUCCEEDED**（0 error；仅 1 条既有 `status` 捕获 warning + AppIntents 噪声）；`cd GuardCore && swift test` → **55 tests, 0 failures**；`bash scripts/mac/verify_all.sh` **全绿**。
+
+模拟器端到端（iPhone 16 / iOS 18.6，Debug 构建安装启动，截图 OCR）：
+- 管控页：每日额度只剩两行 Stepper —— **「其他共用（短视频 + 视频号）35 分钟/天」已用 0/35 正常** + **「游戏 20 分钟/天」已用 0/20 正常**（页脚说明「其他共用（短视频 + 视频号）35 分钟；游戏独立 20 分钟…」）。
+- 报表页：**「其他共用（短视频+视频号）0/35」合计 + 「其中短视频」0/35 + 「其中视频号」0/35** + 游戏 0/20 + 视频号网络侧字节 0 B + 规则模式「只计量」。
+- 设置页：推送配置（Bark Key / ntfy 主题 / 企业微信机器人 Key / ntfy 服务器）+ 视频号域名远程 URL，与之前一致。
+- **共用池 Stepper 写三把 key（实测）**：点「+」一次 → UI 19→21，App Group `group.com.sjcj.guard.plist` 中 `quota_other_minutes` / `quota_short_minutes` / `quota_finder_minutes` 同时变为 21；多点几次 → 36（三把仍一致）；点「游戏」Stepper 只改 `quota_games_minutes`（20→21）。之后把 App Group 恢复 35/20 并重启模拟器，管控页显示 35/20 默认值 ✓。
+
+审阅共用池逻辑时发现并修的高置信度问题（原逻辑只在「App 里改过共用池」后才一致；**旧版本迁移过来的用户**会出现 App 显示与扩展判定不一致）：
+1. **Tunnel legacy 回退错误**：`buildConfig` 在 `quota_other_minutes` 缺失（老用户）时用 `quota_finder_minutes` 当共用池额度，而不是 `min(short, finder)`；且显式 0（不限）被当成 35。例：老用户 short=2 / finder=20 → App 显示其他共用 2 分钟，Tunnel 却按 20 分钟阻挡。→ 改为与 AppModel 迁移一致的 `min(short, finder)`（0 参与 min，0 即不限），并给 `AppGroupKeys` 补 `quotaShortMinutesDefault = 35`；`otherSharedLimitMinutes` 直接返回 `config.quotaOtherMinutes`（去掉 `>0 ? : quotaFinder` 的回退，避免显式 0 被当成 finder 值）。
+2. **Monitor 写账本的 `otherSharedLimitMinutes` 回退错误**：`quota_other_minutes` 缺失时回退 35（而 App 显示 min(short, finder)、短视频阈值按 quota_short）。→ 新增 `otherSharedLimitOrDefault()`：other ?? min(short, finder)（与 AppModel 一致），`writeFreshLedger` / `updateLedgerOnEvent` 两处改用它。
+3. **AppModel.init 旧数据迁移未落盘 `quota_other_minutes`**：老用户（没有 quota_other_minutes）启动后 App 显示 `min(short, finder)`，但不写 key，扩展仍读旧分项。→ 迁移时（hasOther 或 min 与分项不同）把 `quota_short_minutes` / `quota_finder_minutes` / `quota_other_minutes` 统一写成共用池值，并同步 `shortVideoMinutes`/`finderMinutes`/`committed*`。
+4. **管控页共用池行标题**：`QuotaCategory.title` 的 `.sharedOther` 由「其他共用」改为「其他共用（短视频 + 视频号）」，与报表行名和 lead 预期一致（仅 UI 文案）。
+
+（以上 4 处为本机改动，未 push；行号以当前工作区为准：AppModel init ≈ 175-200、QuotaCategory.title ≈ 797；Monitor `otherSharedLimitOrDefault` ≈ 315；Tunnel `otherSharedLimitMinutes` ≈ 605、`buildConfig` ≈ 716-730。）
+
+Apple 账号（23 日 18:30）：Xcode 仍为 Personal Team `WP6MJBR6RP`（isFreeProvisioningTeam=1）；Safari 读 developer.apple.com 时 AppleEvent 超时（Safari 未响应），未重读页面；16:45 时仍为「杰聪 孙 (待处理) / 立即完成购买」。**账号未激活，未重试 free team 签名。**
