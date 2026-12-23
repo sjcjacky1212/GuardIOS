@@ -86,6 +86,14 @@ check(ledger.exceedCount == 1, "exceedCount == 1 (exceeded 只计一次)")
 check(ledger.update(category: .finder, used: 3).isEmpty, "used 降到 3 也不回落 (notifiedLevel 只升不降)")
 check(ledger.level(.finder) == 2, "level stays 2 after drop")
 
+// 7b. 2026-12-22 Android 版共用池：other_shared 35 分钟（80% = 28 分钟）；游戏独立 20 分钟。
+var pool = DailyQuotaLedger(date: "2026-12-22", limits: [.sharedOther: 35, .games: 20])
+check(pool.update(category: .sharedOther, used: 27).isEmpty, "sharedOther 27/35 -> normal")
+check(pool.update(category: .sharedOther, used: 28).map { $0.1 } == [QuotaState.warning], "sharedOther 28/35 -> warning once")
+check(pool.update(category: .sharedOther, used: 35).map { $0.1 } == [QuotaState.exceeded], "sharedOther 35/35 -> exceeded once")
+check(pool.update(category: .games, used: 16).map { $0.1 } == [QuotaState.warning], "games 16/20 -> warning")
+check(pool.exceedCount == 1, "pool exceedCount counts only sharedOther exceeded")
+
 // 8. 并发冒烟：DNSParser / DomainMatcher / ConfigStore.validate / PacketParser 为 Sendable 值语义，
 //    多线程并发调用结果一致、不崩溃（Tunnel 的 upstreamQueue 并发 + DNS 查询并发地调用它们）。
 let qdata = Data([0x12, 0x34, 0x01, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00]) // 仅 header 的截断查询

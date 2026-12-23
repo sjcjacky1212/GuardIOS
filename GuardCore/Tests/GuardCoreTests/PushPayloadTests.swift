@@ -35,9 +35,11 @@ final class PushPayloadTests: XCTestCase {
         XCTAssertEqual(r.url.absoluteString, "https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=KEY-123")
         XCTAssertEqual(r.headers["Content-Type"], "application/json; charset=utf-8")
         let obj = try JSONSerialization.jsonObject(with: r.body ?? Data()) as? [String: Any]
-        XCTAssertEqual(obj?["msgtype"] as? String, "markdown")
-        let md = obj?["markdown"] as? [String: Any]
-        XCTAssertEqual(md?["content"] as? String, "GuardApp 到额\n视频号额度已用完")
+        // 2026-12-22 与 Android 版同步：企业微信用纯文本，微信里直接显示文字。
+        XCTAssertEqual(obj?["msgtype"] as? String, "text")
+        let txt = obj?["text"] as? [String: Any]
+        XCTAssertEqual(txt?["content"] as? String, "GuardApp 到额\n视频号额度已用完")
+        XCTAssertNil(obj?["markdown"])
     }
 
     func testRequestsOnlyConfiguredChannels() {

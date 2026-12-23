@@ -42,6 +42,28 @@ final class QuotaEngineTests: XCTestCase {
         XCTAssertEqual(l.level(.shortVideo), 2)
     }
 
+    /// 2026-12-22 Android 版改为「其他共用 35 分钟 + 游戏 20 分钟」；iOS 保留三本设备侧账本，
+    /// 并在 GuardCore 增加 sharedOther 汇总类别（rawValue other_shared）供 UI 合并展示。
+    func testSharedOtherCategorySupportsPoolThresholds() {
+        var l = DailyQuotaLedger(date: "2026-12-22", limits: [.sharedOther: 35, .games: 20])
+        // 35*80% = 28 分钟预警；34 分钟仍未到额；35 分钟到额。
+        XCTAssertTrue(l.update(category: .sharedOther, used: 27).isEmpty)
+        let w = l.update(category: .sharedOther, used: 28)
+        XCTAssertEqual(w.count, 1)
+        XCTAssertEqual(w.first?.0, .sharedOther)
+        XCTAssertEqual(w.first?.1, .warning)
+        XCTAssertTrue(l.update(category: .sharedOther, used: 34).isEmpty)
+        let e = l.update(category: .sharedOther, used: 35)
+        XCTAssertEqual(e.first?.1, .exceeded)
+        XCTAssertEqual(l.exceedCount, 1)
+        // 游戏仍是独立 20 分钟账
+        XCTAssertTrue(l.update(category: .games, used: 15).isEmpty)
+        let gw = l.update(category: .games, used: 16)
+        XCTAssertEqual(gw.first?.1, .warning)
+        XCTAssertEqual(l.update(category: .games, used: 20).first?.1, .exceeded)
+        XCTAssertEqual(l.exceedCount, 2)
+    }
+
     func testLedgerDayReset() {
         var l = DailyQuotaLedger(date: "2026-12-15", limits: [.shortVideo: 15], usedMinutes: [.shortVideo: 15])
         _ = l.update(category: .shortVideo, used: 15)

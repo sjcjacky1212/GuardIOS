@@ -94,6 +94,8 @@ final class AppModel: ObservableObject, @unchecked Sendable {
     @Published var shortVideoMinutes: Int
     @Published var gamesMinutes: Int
     @Published var finderMinutes: Int
+    /// 「其他共用」额度（分钟）：短视频 + 视频号 共用池（对应 Android other_shared，默认 35 分钟）。
+    @Published var sharedOtherMinutes: Int
     /// 配额 Stepper 上次提交值，Ended 时比较后决定是否重新注册监控。
     private var committedShortVideoMinutes: Int
     private var committedGamesMinutes: Int
@@ -166,16 +168,34 @@ final class AppModel: ObservableObject, @unchecked Sendable {
         }
         self.selection = loadedSelection
 
-        // 配额（默认 40/60/20，<= 0 表示不限）
+        // 配额（2026-12-22 与 Android 对齐：其他共用 35 分钟 = 短视频 + 视频号；游戏独立 20 分钟；<= 0 表示不限）
         let short = store.int(forKey: SharedKeys.quotaShortMinutes, default: SharedKeys.quotaShortMinutesDefault)
         let games = store.int(forKey: SharedKeys.quotaGamesMinutes, default: SharedKeys.quotaGamesMinutesDefault)
         let finder = store.int(forKey: SharedKeys.quotaFinderMinutes, default: SharedKeys.quotaFinderMinutesDefault)
         self.shortVideoMinutes = short
         self.gamesMinutes = games
         self.finderMinutes = finder
-        self.committedShortVideoMinutes = short
+        // 迁移：旧版本只有分项 key、没有 quota_other_minutes。
+        // 两把分项 key 仍在且为旧默认 40/20 时，视为旧数据并把默认统一到 35（用户已改过则保留自定值）。
+        let hasOther = store.hasValue(forKey: SharedKeys.quotaOtherMinutes)
+        // 旧版本的用户可能自定义过分项额度（例如短视频 2 分钟、视频号 20 分钟）：两把分项 key 都在且互不相同 → 保留「取小」作为共用池。
+        let legacyCustom = !hasOther && store.hasValue(forKey: SharedKeys.quotaShortMinutes) && store.hasValue(forKey: SharedKeys.quotaFinderMinutes) && short != finder
+        let legacyDefaults = !hasOther && !legacyCustom && short == 40 && finder == 20 && !store.hasValue(forKey: SharedKeys.quotaGamesMinutes)
+        if legacyDefaults {
+            self.shortVideoMinutes = SharedKeys.quotaShortMinutesDefault
+            self.finderMinutes = SharedKeys.quotaFinderMinutesDefault
+            store.setInt(SharedKeys.quotaShortMinutesDefault, forKey: SharedKeys.quotaShortMinutes)
+            store.setInt(SharedKeys.quotaFinderMinutesDefault, forKey: SharedKeys.quotaFinderMinutes)
+        }
+        self.sharedOtherMinutes = hasOther ? store.int(forKey: SharedKeys.quotaOtherMinutes, default: SharedKeys.quotaShortMinutesDefault) : min(self.shortVideoMinutes, self.finderMinutes)
+        if hasOther {
+            // 共用池是唯一入口：保证分项 key 与共用池一致。
+            store.setInt(self.sharedOtherMinutes, forKey: SharedKeys.quotaShortMinutes)
+            store.setInt(self.sharedOtherMinutes, forKey: SharedKeys.quotaFinderMinutes)
+        }
+        self.committedShortVideoMinutes = self.shortVideoMinutes
         self.committedGamesMinutes = games
-        self.committedFinderMinutes = finder
+        self.committedFinderMinutes = self.finderMinutes
 
         // 推送配置（GuardCore.PushConfig：barkKey / ntfyTopic / wecomKey / ntfyServer）
         var pc = PushConfig(barkKey: store.string(forKey: SharedKeys.barkKey) ?? "",
@@ -376,6 +396,11 @@ final class AppModel: ObservableObject, @unchecked Sendable {
             return QuotaEngine(limitMinutes: gamesMinutes).state(usedMinutes: todayLedger.gamesMinutes)
         case .finder:
             return QuotaEngine(limitMinutes: finderMinutes).state(usedMinutes: todayLedger.finder.minutes)
+        case .sharedOther:
+            // Android 2026-12-22：短视频 + 视频号 + 小红书/快手/斗鱼 共用 35 分钟池。
+            // iOS 可计量的只有短视频（阈值事件）与视频号（隧道活跃分钟），UI 合并显示。
+            let used = todayLedger.shortVideoMinutes + todayLedger.finder.minutes
+            return QuotaEngine(limitMinutes: sharedOtherMinutes).state(usedMinutes: used)
         }
     }
 
@@ -384,6 +409,7 @@ final class AppModel: ObservableObject, @unchecked Sendable {
         case .shortVideo: return todayLedger.shortVideoMinutes
         case .games: return todayLedger.gamesMinutes
         case .finder: return todayLedger.finder.minutes
+        case .sharedOther: return todayLedger.shortVideoMinutes + todayLedger.finder.minutes
         }
     }
 
@@ -392,6 +418,7 @@ final class AppModel: ObservableObject, @unchecked Sendable {
         case .shortVideo: return shortVideoMinutes
         case .games: return gamesMinutes
         case .finder: return finderMinutes
+        case .sharedOther: return sharedOtherMinutes
         }
     }
 
@@ -405,7 +432,16 @@ final class AppModel: ObservableObject, @unchecked Sendable {
 
     /// 在绑定 Stepper 的 setter 中调用：写入 App Group。
     func quotaChanged(_ category: QuotaCategory) {
-        store.setInt(limitMinutes(for: category), forKey: category.storageKey)
+        switch category {
+        case .sharedOther:
+            // 共用池（短视频 + 视频号）：两把分项 key 与汇总 key 一起写。
+            let v = sharedOtherMinutes
+            store.setInt(v, forKey: SharedKeys.quotaShortMinutes)
+            store.setInt(v, forKey: SharedKeys.quotaFinderMinutes)
+            store.setInt(v, forKey: SharedKeys.quotaOtherMinutes)
+        default:
+            store.setInt(limitMinutes(for: category), forKey: category.storageKey)
+        }
     }
 
     /// Stepper 编辑结束（onEditingChanged 的 Ended）时调用：若该配额有改动，重新注册监控。
@@ -418,10 +454,15 @@ final class AppModel: ObservableObject, @unchecked Sendable {
             case .shortVideo: sv = newLimit
             case .games: gv = newLimit
             case .finder: fv = newLimit
+            case .sharedOther:
+                // 共用池改一条，短视频与视频号两条设备侧额度一起改（Android 侧是单本 other_shared）。
+                sv = newLimit
+                fv = newLimit
             }
             self.shortVideoMinutes = sv
             self.gamesMinutes = gv
             self.finderMinutes = fv
+            if category == .sharedOther { self.sharedOtherMinutes = newLimit }
             return (sv, gv, fv)
         }
         let s = moments.0, g = moments.1, f = moments.2
@@ -439,6 +480,11 @@ final class AppModel: ObservableObject, @unchecked Sendable {
                 let changed = newLimit != self.committedFinderMinutes
                 self.committedFinderMinutes = newLimit
                 return (newLimit, changed)
+            case .sharedOther:
+                let changed = newLimit != self.committedShortVideoMinutes || newLimit != self.committedFinderMinutes
+                self.committedShortVideoMinutes = newLimit
+                self.committedFinderMinutes = newLimit
+                return (newLimit, changed)
             }
         }
         let snap = (storedAndChanged.0, storedAndChanged.1)
@@ -447,6 +493,12 @@ final class AppModel: ObservableObject, @unchecked Sendable {
         case .shortVideo: key = SharedKeys.quotaShortMinutes
         case .games: key = SharedKeys.quotaGamesMinutes
         case .finder: key = SharedKeys.quotaFinderMinutes
+        case .sharedOther:
+            // 共用池同时写短视频/视频号两把 key（Monitor / Tunnel 各读自己的那把）+ 汇总 key。
+            store.setInt(snap.0, forKey: SharedKeys.quotaShortMinutes)
+            store.setInt(snap.0, forKey: SharedKeys.quotaFinderMinutes)
+            store.setInt(snap.0, forKey: SharedKeys.quotaOtherMinutes)
+            key = SharedKeys.quotaOtherMinutes
         }
         store.setInt(snap.0, forKey: key)
         // 账本里也记录当前限额（供扩展/报表对照）。
@@ -457,7 +509,7 @@ final class AppModel: ObservableObject, @unchecked Sendable {
         ledgerStore.save(ledger)
         if !snap.1 { return }
         // 短视频/游戏的配额决定阈值事件；视频号配额只影响 Tunnel 读取的限额，不必重新注册监控。
-        if category == .shortVideo || category == .games {
+        if category == .shortVideo || category == .games || category == .sharedOther {
             // Stepper 每步都会触发 onChange；防抖后只注册最后一次（step=1 时从 40 拖到 2 会触发约 38 次）。
             scheduleMonitoringRefresh()
         }
@@ -728,6 +780,7 @@ extension QuotaCategory {
         case .shortVideo: return SharedKeys.quotaShortMinutes
         case .games: return SharedKeys.quotaGamesMinutes
         case .finder: return SharedKeys.quotaFinderMinutes
+        case .sharedOther: return SharedKeys.quotaOtherMinutes
         }
     }
 
@@ -736,6 +789,7 @@ extension QuotaCategory {
         case .shortVideo: return "短视频"
         case .games: return "游戏"
         case .finder: return "视频号"
+        case .sharedOther: return "其他共用"
         }
     }
 }

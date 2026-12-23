@@ -67,7 +67,10 @@ private enum AppGroupKeys {
     static let finderDomainsRemoteURL = "finder_domains_remote_url"
     static let finderDomainsLastFetch = "finder_domains_last_fetch"
     static let quotaFinderMinutes = "quota_finder_minutes"
-    static let quotaFinderMinutesDefault = 20
+    static let quotaOtherMinutes = "quota_other_minutes"
+    /// 2026-12-22 与 Android 对齐：其他共用（短视频 + 视频号）35 分钟。
+    static let quotaFinderMinutesDefault = 35
+    static let quotaShortMinutes = "quota_short_minutes"
     static let ruleMode = "rule_mode"
     static let ruleModeMeter = "meter"
     static let ruleModeBlock = "block"
@@ -117,6 +120,8 @@ private struct TunnelConfig {
     var guardConfig: GuardConfig
     var matcher: DomainMatcher
     var quotaFinderMinutes: Int
+    /// 其他共用池额度（短视频 + 视频号；quota_other_minutes，默认 35）。
+    var quotaOtherMinutes: Int = 35
     var ruleMode: String
     var rawDomainData: Data?
 }
@@ -595,21 +600,32 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
     /// 超额判定：
     ///   • rule_mode == "block" 且额度 > 0：今日活跃分钟（含当前桶）≥ 额度即拦截（DNS 层直接封）；
     ///   • rule_mode == "meter"：只计量不拦截。
+    /// 共用池额度（与 Android other_shared 对应）：iOS 可计量部分 = 短视频（阈值事件到额）+ 视频号活跃分钟。
+    /// 用 ledger.shortVideoMinutes（仅到额时写入，按额度估算）与当前视频号活跃分钟估算已用。
+    private var otherSharedLimitMinutes: Int { config.quotaOtherMinutes > 0 ? config.quotaOtherMinutes : config.quotaFinderMinutes }
+
+    private var otherSharedUsedMinutes: Int {
+        let shortUsed = (readLedger()["shortVideoMinutes"] as? Int) ?? 0
+        return shortUsed + activeMinutesToday()
+    }
+
     private func isFinderBlockedNow() -> Bool {
-        guard config.ruleMode == AppGroupKeys.ruleModeBlock, config.quotaFinderMinutes > 0 else { return false }
-        return activeMinutesToday() >= config.quotaFinderMinutes
+        guard config.ruleMode == AppGroupKeys.ruleModeBlock, otherSharedLimitMinutes > 0 else { return false }
+        return otherSharedUsedMinutes >= otherSharedLimitMinutes
     }
 
     /// 今日是否已超额（供状态 JSON 使用）。
     private var finderExceededToday: Bool {
-        guard config.ruleMode == AppGroupKeys.ruleModeBlock, config.quotaFinderMinutes > 0 else { return false }
-        return activeMinutesToday() >= config.quotaFinderMinutes
+        guard config.ruleMode == AppGroupKeys.ruleModeBlock, otherSharedLimitMinutes > 0 else { return false }
+        return otherSharedUsedMinutes >= otherSharedLimitMinutes
     }
 
     /// 用 GuardCore.QuotaEngine 判断当前状态（normal / warning / exceeded）。
     private func finderQuotaState() -> QuotaState {
-        guard config.quotaFinderMinutes > 0 else { return .normal }
-        return QuotaEngine(limitMinutes: config.quotaFinderMinutes).state(usedMinutes: settledFinderMinutes())
+        let limit = otherSharedLimitMinutes
+        guard limit > 0 else { return .normal }
+        let shortUsed = (readLedger()["shortVideoMinutes"] as? Int) ?? 0
+        return QuotaEngine(limitMinutes: limit).state(usedMinutes: shortUsed + settledFinderMinutes())
     }
 
     /// 跨日重置（日期变化时）。
@@ -633,25 +649,26 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
     /// 达到 80% → 预警事件 + 本地通知 + pending 推送；达到 100% → 到额事件 + 本地通知 + pending 推送
     /// （同一级别每天各记一次；由 recordHit / tick 在分钟桶变化时调用）。
     private func checkFinderQuotaEvents(now: Date) {
-        let quota = config.quotaFinderMinutes
+        let quota = otherSharedLimitMinutes
         guard quota > 0 else { return }
         let used = activeMinutesToday()
-        guard used > 0 else { return }
+        let totalUsed = otherSharedUsedMinutes
+        guard totalUsed > 0 else { return }
         let today = bucketDate
         if finderQuotaState() == .exceeded {
             markFinderExceeded(now: now)
         } else {
             let warningAt = max(1, Int(Double(quota) * 0.8))
-            let reachedWarning = finderQuotaState() == .warning || (used >= warningAt && warningAt < quota)
+            let reachedWarning = finderQuotaState() == .warning || (totalUsed >= warningAt && warningAt < quota)
             guard reachedWarning, warningAt < quota else { return }
             guard warningFiredDate != today else { return }
             warningFiredDate = today
             recordFinderEvent(level: "warning", date: today, now: now,
-                              message: "视频号今日活跃 \(used)/\(quota) 分钟（80% 预警）")
-            let body = "视频号今日额度已用 80%（\(used)/\(quota) 分钟）"
-            // 与 Monitor 的「GuardApp 预警：短视频/游戏已用 80%」区分：视频号单独命名。
-            postLocalNotification(title: "GuardApp 预警：视频号已用 80%", body: body, identifier: "guard.finder.warning." + today)
-            enqueuePendingPush(title: "GuardApp 预警：视频号已用 80%", body: body, at: now)
+                              message: "其他共用（短视频/视频号）今日已用 \(totalUsed)/\(quota) 分钟（80% 预警；视频号活跃 \(used) 分钟）")
+            let body = "其他共用（短视频/视频号）今日已用 80%（\(totalUsed)/\(quota) 分钟）"
+            // 共用池由 Tunnel 侧检查（短视频 + 视频号）；Monitor 的短视频/游戏阈值事件仍各自命名。
+            postLocalNotification(title: "GuardApp 预警：其他共用已用 80%", body: body, identifier: "guard.other.warning." + today)
+            enqueuePendingPush(title: "GuardApp 预警：其他共用已用 80%", body: body, at: now)
         }
     }
 
@@ -662,12 +679,14 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
         lastFinderEventDate = today
         lastFinderEventLevel = "exceeded"
         let used = activeMinutesToday()
+        let totalUsed = otherSharedUsedMinutes
+        let limit = otherSharedLimitMinutes
         recordFinderEvent(level: "exceeded", date: today, now: now,
-                          message: "视频号今日活跃 \(used)/\(config.quotaFinderMinutes) 分钟，已超额")
+                          message: "其他共用（短视频/视频号）今日已用 \(totalUsed)/\(limit) 分钟，已超额（视频号活跃 \(used) 分钟）")
         let body = config.ruleMode == AppGroupKeys.ruleModeBlock
-            ? "视频号今日额度已用完（\(config.quotaFinderMinutes) 分钟），已禁止加载"
-            : "视频号今日额度已用完（\(config.quotaFinderMinutes) 分钟）"
-        postLocalNotification(title: "GuardApp 到额", body: body, identifier: "guard.finder.exceeded." + today)
+            ? "其他共用（短视频/视频号）今日额度已用完（\(limit) 分钟），视频号已禁止加载"
+            : "其他共用（短视频/视频号）今日额度已用完（\(limit) 分钟）"
+        postLocalNotification(title: "GuardApp 到额", body: body, identifier: "guard.other.exceeded." + today)
         enqueuePendingPush(title: "GuardApp 到额", body: body, at: now)
     }
 
@@ -688,17 +707,25 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
         if let raw = raw, let decoded = try? GuardConfig.decode(raw) {
             cfg = decoded
         }
-        // 主 App 语义：<= 0 表示「不限」；只有键不存在（从未设置）才回退默认 20。
+        // 主 App 语义：<= 0 表示「不限」；只有键不存在（从未设置）才回退默认 35。
         let quota: Int
         if d.object(forKey: AppGroupKeys.quotaFinderMinutes) != nil {
             quota = d.integer(forKey: AppGroupKeys.quotaFinderMinutes)
         } else {
             quota = AppGroupKeys.quotaFinderMinutesDefault
         }
+        let quotaOther: Int
+        if d.object(forKey: AppGroupKeys.quotaOtherMinutes) != nil {
+            quotaOther = d.integer(forKey: AppGroupKeys.quotaOtherMinutes)
+        } else {
+            // 旧数据没有 quota_other_minutes：沿用分项额度（可能是用户自定值）；显式 0 仍表示不限。
+            quotaOther = quota > 0 ? quota : AppGroupKeys.quotaFinderMinutesDefault
+        }
         let mode = d.string(forKey: AppGroupKeys.ruleMode) ?? AppGroupKeys.ruleModeMeter
         return TunnelConfig(guardConfig: cfg,
                             matcher: DomainMatcher(config: cfg, includeAmbiguous: false),
                             quotaFinderMinutes: quota,
+                            quotaOtherMinutes: quotaOther,
                             ruleMode: mode,
                             rawDomainData: raw)
     }
@@ -706,10 +733,10 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
     /// 读取 App Group 配置；finder_domains_json 变化或限额/模式变化时重建 DomainMatcher。
     private func loadConfigIfChanged(force: Bool = false) {
         let fresh = PacketTunnelProvider.buildConfig(from: defaults)
-        if force || fresh.rawDomainData != config.rawDomainData || fresh.quotaFinderMinutes != config.quotaFinderMinutes || fresh.ruleMode != config.ruleMode {
+        if force || fresh.rawDomainData != config.rawDomainData || fresh.quotaFinderMinutes != config.quotaFinderMinutes || fresh.quotaOtherMinutes != config.quotaOtherMinutes || fresh.ruleMode != config.ruleMode {
             config = fresh
             matcher = fresh.matcher
-            tunnelLog("config reloaded v\(fresh.guardConfig.configVersion) quota=\(fresh.quotaFinderMinutes) mode=\(fresh.ruleMode)")
+            tunnelLog("config reloaded v\(fresh.guardConfig.configVersion) quota=\(fresh.quotaFinderMinutes) other=\(fresh.quotaOtherMinutes) mode=\(fresh.ruleMode)")
         }
     }
 
@@ -746,6 +773,7 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
         // 账本日期是今天才覆盖 finder（日期不是今天的旧账本由主 App 展示时按 0 处理；这里仍同步今天的 finder）。
         ledger["finder"] = finderLedger
         ledger["finderLimitMinutes"] = config.quotaFinderMinutes
+        ledger["otherSharedLimitMinutes"] = config.quotaOtherMinutes
         ledger["tunnelEnabledForFinder"] = true
         writeLedger(ledger)
         lastLedgerPersist = now
@@ -892,14 +920,15 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
         let bytes = bucket.totalBytes
         let ledger = readLedger()
         let shortUsed = (ledger["shortVideoMinutes"] as? Int) ?? 0
-        let shortLimit = (ledger["shortVideoLimitMinutes"] as? Int) ?? 40
+        let otherLimit = (ledger["otherSharedLimitMinutes"] as? Int) ?? (ledger["shortVideoLimitMinutes"] as? Int) ?? 35
+        let otherUsed = shortUsed + minutes
         let gamesUsed = (ledger["gamesMinutes"] as? Int) ?? 0
-        let gamesLimit = (ledger["gamesLimitMinutes"] as? Int) ?? 60
+        let gamesLimit = (ledger["gamesLimitMinutes"] as? Int) ?? 20
         let events = todayEventSummaries(date: today)
         let text = PushPayload.dailyReportText(date: today,
                                                finderMinutes: minutes,
                                                finderBytes: bytes,
-                                               shortVideoExceeded: shortUsed >= shortLimit,
+                                               shortVideoExceeded: otherUsed >= otherLimit,
                                                gamesExceeded: gamesUsed >= gamesLimit,
                                                events: events)
         d.set(today, forKey: AppGroupKeys.lastReportDate)

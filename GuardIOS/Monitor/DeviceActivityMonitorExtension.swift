@@ -30,9 +30,11 @@ final class DeviceActivityMonitorExtension: DeviceActivityMonitor {
         static let quotaShortMinutes = "quota_short_minutes"
         static let quotaGamesMinutes = "quota_games_minutes"
         static let quotaFinderMinutes = "quota_finder_minutes"
-        static let quotaShortMinutesDefault = 40
-        static let quotaGamesMinutesDefault = 60
-        static let quotaFinderMinutesDefault = 20
+        static let quotaOtherMinutes = "quota_other_minutes"
+        // 2026-12-22 与 Android 对齐：其他共用（短视频 + 视频号）35 分钟；游戏独立 20 分钟。
+        static let quotaShortMinutesDefault = 35
+        static let quotaGamesMinutesDefault = 20
+        static let quotaFinderMinutesDefault = 35
         static let ledger = "ledger"
         static let events = "events"
         static let pendingPushes = "pending_pushes"
@@ -187,7 +189,7 @@ final class DeviceActivityMonitorExtension: DeviceActivityMonitor {
 
     private func titleAndBody(for rawEvent: String) -> (title: String, body: String) {
         if rawEvent == Self.eventShortVideo {
-            return ("GuardApp 到额", "短视频今日额度已用完，已上锁")
+            return ("GuardApp 到额", "其他共用（短视频/视频号）今日额度已用完，已上锁")
         }
         if rawEvent == Self.eventGames {
             return ("GuardApp 到额", "游戏今日额度已用完，已上锁")
@@ -317,6 +319,7 @@ final class DeviceActivityMonitorExtension: DeviceActivityMonitor {
         ledger["date"] = today
         ledger["shortVideoMinutes"] = 0
         ledger["gamesMinutes"] = 0
+        ledger["otherSharedLimitMinutes"] = limitOrDefault(Keys.quotaOtherMinutes, Keys.quotaShortMinutesDefault)
         ledger["shortVideoLimitMinutes"] = limitOrDefault(Keys.quotaShortMinutes, Keys.quotaShortMinutesDefault)
         ledger["gamesLimitMinutes"] = limitOrDefault(Keys.quotaGamesMinutes, Keys.quotaGamesMinutesDefault)
         ledger["finderLimitMinutes"] = limitOrDefault(Keys.quotaFinderMinutes, Keys.quotaFinderMinutesDefault)
@@ -342,6 +345,7 @@ final class DeviceActivityMonitorExtension: DeviceActivityMonitor {
             ledger["gamesMinutes"] = 0
         }
         ledger["shortVideoLimitMinutes"] = limitOrDefault(Keys.quotaShortMinutes, Keys.quotaShortMinutesDefault)
+        ledger["otherSharedLimitMinutes"] = limitOrDefault(Keys.quotaOtherMinutes, Keys.quotaShortMinutesDefault)
         ledger["gamesLimitMinutes"] = limitOrDefault(Keys.quotaGamesMinutes, Keys.quotaGamesMinutesDefault)
         ledger["finderLimitMinutes"] = limitOrDefault(Keys.quotaFinderMinutes, Keys.quotaFinderMinutesDefault)
         ledger["tunnelEnabledForFinder"] = d.bool(forKey: Keys.tunnelEnabled)

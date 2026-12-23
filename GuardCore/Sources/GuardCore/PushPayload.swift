@@ -56,11 +56,12 @@ public enum PushPayload {
                            body: Data(text.utf8))
     }
 
-    /// 企业微信机器人：POST https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=<key>，JSON {"msgtype":"markdown","markdown":{"content":"<title>\n<body>"}}。
+    /// 企业微信机器人：POST https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=<key>。
+    /// 2026-12-22 与 Android 版同步：改 `msgtype: text`（微信里直接显示纯文字，不再出现「暂不支持此消息类型」链接）。
     public static func wecomRequest(key: String, title: String, body: String) -> PushRequest? {
         let k = key.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !k.isEmpty, let u = URL(string: "https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=\(k)") else { return nil }
-        let payload: [String: Any] = ["msgtype": "markdown", "markdown": ["content": "\(title)\n\(body)"]]
+        let payload: [String: Any] = ["msgtype": "text", "text": ["content": "\(title)\n\(body)"]]
         guard let data = try? JSONSerialization.data(withJSONObject: payload, options: [.sortedKeys]) else { return nil }
         return PushRequest(url: u, method: "POST",
                            headers: ["Content-Type": "application/json; charset=utf-8"],

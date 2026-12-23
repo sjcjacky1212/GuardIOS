@@ -100,19 +100,19 @@ Xcode → Window → Devices and Simulators → 选 iPhone → 选 GuardIOS → 
 
 **操作**
 1. 确认已授权 + 已选抖音/快手（见 §1、§2）。
-2. 「管控」页 → 短视频额度 Stepper 调到 **2 分钟**（step=1，可设任意整数）。
-   - 注意：`quotaEditingEnded` 会写 App Group 并 `registerMonitoring()`（重新注册日程）。
+2. 「管控」页 → **其他共用（短视频 + 视频号）**额度 Stepper 调到 **2 分钟**（step=1，可设任意整数；2026-12-23 起与 Android 版对齐：其他共用默认 35 分钟、游戏独立 20 分钟，没有单独的短视频/视频号额度行）。
+   - 注意：`quotaEditingEnded` 会同时写 `quota_other_minutes`、`quota_short_minutes`、`quota_finder_minutes` 三把 key 并 `registerMonitoring()`（重新注册日程）。
 3. 刷抖音约 2 分钟（或让系统累计到 2 分钟）。
 4. 回主屏或重开抖音，看是否出现遮罩。
 
 **预期**
 - 2 分钟内（DeviceActivity 触发有系统延迟，可能 2–5 分钟）：抖音图标变暗 / 打开显示遮罩。
-- App Group `quota_short_minutes` = `2`（Int）。
+- App Group `quota_other_minutes` / `quota_short_minutes` / `quota_finder_minutes` = `2`（Int）。
 - App Group `threshold_events`（`Data` JSON 数组）含：`{"event":"shortVideo","at":<unix秒>,"date":"yyyy-MM-dd"}`（**追加，最旧在前**——Monitor 用 `list.append`；最多 200 条，超出删最旧）。注意与 `events`（新在前）顺序相反。
-- App Group `events`（`Data` JSON 数组）含：`category:"shortVideo", level:"exceeded", message:"短视频今日额度已用完，已上锁"`。
+- App Group `events`（`Data` JSON 数组）含：`category:"shortVideo", level:"exceeded", message:"其他共用（短视频/视频号）今日额度已用完，已上锁"`。
 - App Group `notified_shortVideo_<yyyy-MM-dd>` = `true`（防抖键）。
 - App Group `ledger`（`Data` JSON）`shortVideoMinutes` = 2（到额时按额度写入）、`shortVideoLimitMinutes` = 2、`date` = 今天。
-- App Group `pending_pushes`（`Data` JSON 数组）含 `{"title":"GuardApp 到额","body":"短视频今日额度已用完，已上锁",...}`（若 Tunnel 未运行则留在队列）。
+- App Group `pending_pushes`（`Data` JSON 数组）含 `{"title":"GuardApp 到额","body":"其他共用（短视频/视频号）今日额度已用完，已上锁",...}`（若 Tunnel 未运行则留在队列）。
 - Monitor 用默认 store + named store `guard` 两个 `ManagedSettingsStore` 都写 `shield.applications = selection.applicationTokens`。
 
 **Console 关键字**
@@ -183,12 +183,12 @@ Xcode → Window → Devices and Simulators → 选 iPhone → 选 GuardIOS → 
 ## 6. 80% 预警
 
 **操作**
-1. 短视频额度设 **10 分钟**（或更小，如 10→80% = 8 分钟）。
+1. 其他共用（短视频 + 视频号）额度设 **10 分钟**（或更小，如 10→80% = 8 分钟）。
 2. 刷抖音到 8 分钟附近。
 3. 看通知中心 / 锁屏通知。
 
 **预期**
-- 本地通知：标题 **「GuardApp 预警：短视频已用 80%」**（游戏事件为「GuardApp 预警：游戏已用 80%」；视频号为「GuardApp 预警：视频号已用 80%」），正文形如「短视频今日额度已用 80%，即将上锁」。**App 在前台也会弹出横幅**（主 App 已设 `UNUserNotificationCenterDelegate` 的 `willPresent` → `.banner/.list/.sound/.badge`，2026-12-21 第 6 轮修）。
+- 本地通知：短视频阈值事件的标题仍是 **「GuardApp 预警：短视频已用 80%」**（游戏为「GuardApp 预警：游戏已用 80%」；共用池在 Tunnel 侧的预警标题为「GuardApp 预警：其他共用已用 80%」），正文形如「短视频今日额度已用 80%，即将上锁」。**App 在前台也会弹出横幅**（主 App 已设 `UNUserNotificationCenterDelegate` 的 `willPresent` → `.banner/.list/.sound/.badge`，2026-12-21 第 6 轮修）。
 - App Group `threshold_events` 含 `{"event":"shortVideo.warning",...}`。
 - App Group `events` 含 `category:"shortVideo", level:"warning", message:"短视频已用 80%（约 8/10 分钟）"`（`QuotaEngine.warningMinutes = limit*4/5`）。
 - App Group `notified_shortVideo.warning_<today>` = `true`。
@@ -258,7 +258,7 @@ Xcode → Window → Devices and Simulators → 选 iPhone → 选 GuardIOS → 
 **预期**
 - 隧道 `rule_mode` = `block`。
 - 视频号加载失败/转圈（NXDOMAIN）；微信聊天、支付正常。
-- App Group `events` 出现：`category:"finder", level:"exceeded", message:"视频号今日活跃 N/2 分钟，已超额"`。
+- App Group `events` 出现：`category:"finder", level:"exceeded", message:"其他共用（短视频/视频号）今日已用 N/2 分钟，已超额（视频号活跃 N 分钟）"`。
 - `pending_pushes` 有「GuardApp 到额」→ 由 Tunnel 发（VPN 已连接时）。
 - 同一域名 2 分钟内的重复查询直接 NXDOMAIN（`blockedUntil` 记录）。
 - 说明：`activeMinutesToday()` 含当前桶，所以额度 2 分钟时，第 2 个分钟桶内的第 1 次命中就会判超额（比「满 2 分钟整」略早；符合「超额」语义）。
@@ -309,7 +309,7 @@ Xcode → Window → Devices and Simulators → 选 iPhone → 选 GuardIOS → 
 
 **预期**
 - 今日账本：短视频/游戏分钟 = 阈值事件时的额度（或 0）；视频号分钟 = 隧道活跃分钟；视频号网络侧字节 = 命中查询数；规则模式 = `meter`/`block`。
-- 事件列表：显示 `shortVideo`/`games`/`finder` 的 warning/exceeded 记录。
+- 事件列表：显示 `shortVideo`/`games`/`finder` 的 warning/exceeded 记录（共用池的 80%/100% 事件在 Tunnel 侧以 `finder` 分类写入）。
 - 页面说明「精确时长仅系统屏幕使用时间可见」。
 - App Group `ledger` / `events` 与 UI 一致（App 在前台时 Darwin 通知会实时刷新）。
 

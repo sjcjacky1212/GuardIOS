@@ -14,9 +14,12 @@ enum SharedKeys {
     static let quotaShortMinutes = "quota_short_minutes"
     static let quotaGamesMinutes = "quota_games_minutes"
     static let quotaFinderMinutes = "quota_finder_minutes"
-    static let quotaShortMinutesDefault = 40
-    static let quotaGamesMinutesDefault = 60
-    static let quotaFinderMinutesDefault = 20
+    /// 与 Android 版 2026-12-22 对齐：短视频 + 视频号共用 35 分钟池（Android 侧为 other_shared，
+    /// 覆盖短视频/视频号/小红书/快手/斗鱼；iOS 侧短视=短视频应用合计、finder=视频号隧道）。
+    static let quotaOtherMinutes = "quota_other_minutes"
+    static let quotaShortMinutesDefault = 35
+    static let quotaGamesMinutesDefault = 20
+    static let quotaFinderMinutesDefault = 35
 
     // MARK: 推送配置（与 GuardCore.PushConfig 字段一一对应）
     static let barkKey = "bark_key"

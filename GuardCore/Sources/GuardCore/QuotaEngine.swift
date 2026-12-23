@@ -1,10 +1,15 @@
 import Foundation
 
-/// 三本账对应的配额类别（与 Android 版 Categories.kt 对齐）。
+/// 配额类别（与 Android 版 Categories.kt / QuotaEngine 对齐）。
+/// - Android 2026-12-22 起：除游戏（20 分钟）外，短视频/视频号/小红书/快手/斗鱼共用 `sharedOther` 35 分钟。
+/// - iOS 因无法逐 App 计量，保留 `shortVideo`（短视频应用合计）与 `finder`（视频号隧道）两本设备侧账本；
+///   两者在 UI 上合并为「其他共用」35 分钟池展示；`games` 独立 20 分钟。
 public enum QuotaCategory: String, Codable, CaseIterable, Sendable {
     case shortVideo = "short_video"
     case games
     case finder
+    /// 共用池（UI/汇总用，rawValue 与 Android 的 `other_shared` 对齐）。
+    case sharedOther = "other_shared"
 }
 
 /// 配额状态机：normal < 80% ≤ warning < 100% ≤ exceeded。
@@ -46,7 +51,7 @@ public struct QuotaEngine: Equatable, Sendable {
     }
 }
 
-/// 每日配额账本（日期为键，跨日自动重置）：三本账 + 每类的已通知等级。
+/// 每日配额账本（日期为键，跨日自动重置）：各类账本 + 每类的已通知等级。
 public struct DailyQuotaLedger: Codable, Equatable, Sendable {
     public static let categories = QuotaCategory.allCases
 

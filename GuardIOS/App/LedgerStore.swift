@@ -98,6 +98,7 @@ struct LedgerEvent: Codable, Equatable, Identifiable, Sendable {
         case "shortVideo": return "短视频"
         case "games": return "游戏"
         case "finder": return "视频号"
+        case "sharedOther", "other_shared": return "其他共用"
         default: return category
         }
     }

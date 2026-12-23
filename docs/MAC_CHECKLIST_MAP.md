@@ -32,7 +32,7 @@ Console.app 连接 iPhone 后搜索 `Guard` / `GuardTunnel` / `DeviceActivity` /
 ## 第二轮审计补充（2026-12-21）
 
 - **主 App 的 Network Extension entitlement**：主 App 会调用 `NETunnelProviderManager`（创建/启动 VPN），Apple 文档要求 host App 也带 `com.apple.developer.networking.networkextension = [packet-tunnel-provider]`。`project.yml` 已补；后台给 `com.sjcj.guard.GuardIOS` 的 App ID 也要勾 **Network Extensions → Packet Tunnel**，否则第一次开隧道会报错（见 `docs/APPLE_DEVELOPER_SETUP.md`）。
-- **配额 Stepper**：`step` 已从 5 改为 1（否则从默认 40 只能到 40/35/30…，设不了 2 分钟/8 分钟）。设 2 分钟：拖或点 Stepper 到 2。
+- **配额 Stepper**：`step` 已从 5 改为 1（否则从默认 40 只能到 40/35/30…，设不了 2 分钟/8 分钟）。设 2 分钟：拖或点 Stepper 到 2。2026-12-23 起与 Android 版同步：配额行只有「其他共用（短视频 + 视频号）35 分钟」+「游戏 20 分钟」两条；改其他共用会同时写 `quota_other_minutes` / `quota_short_minutes` / `quota_finder_minutes`。
 - **日程**：`intervalStart 00:00 / intervalEnd 00:00` + `repeats: true`（全天，Apple 写法）；之前 23:59 会留 23:59:00–23:59:59 空档。
 - **通知权限**：主 App 启动时 `requestAuthorization`；通知权限是 App 级（扩展与主 App 属于同一 App，应继承授权），但扩展进程发通知需真机确认；若收不到先看 设置 → 通知 → 使用管控 是否允许。
 - **rule_mode 默认 meter**：第 8 项拦截前必须先开「超额丢包（阻断模式）」。

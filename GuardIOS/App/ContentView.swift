@@ -55,13 +55,13 @@ struct ControlTabView: View {
 
                 // 配额
                 Section {
-                    quotaRow(for: .shortVideo)
+                    // 2026-12-22 与 Android 对齐：其他共用（短视频/视频号）35 分钟 + 游戏 20 分钟。
+                    quotaRow(for: .sharedOther)
                     quotaRow(for: .games)
-                    quotaRow(for: .finder)
                 } header: {
                     Text("每日额度")
                 } footer: {
-                    Text("短视频/游戏由系统阈值事件计量（按限额分钟数触发，无法读取逐 App 精确时长）；视频号由隧道网络侧字节计量。额度 ≤ 0 表示不限。")
+                    Text("其他共用（短视频 + 视频号）35 分钟；游戏独立 20 分钟。iOS 无法逐 App 精确计量：短视频按系统阈值事件、视频号按隧道活跃分钟；小红书/快手/斗鱼在 iOS 上没有逐 App 计量通道（系统限制），共用池在 iOS 上只汇总短视频 + 视频号。额度 ≤ 0 表示不限。")
                         .font(.footnote)
                 }
 
@@ -228,6 +228,7 @@ struct ControlTabView: View {
                 case .shortVideo: return model.shortVideoMinutes
                 case .games: return model.gamesMinutes
                 case .finder: return model.finderMinutes
+                case .sharedOther: return model.sharedOtherMinutes
                 }
             },
             set: { newValue in
@@ -235,6 +236,10 @@ struct ControlTabView: View {
                 case .shortVideo: model.shortVideoMinutes = newValue
                 case .games: model.gamesMinutes = newValue
                 case .finder: model.finderMinutes = newValue
+                case .sharedOther:
+                    model.sharedOtherMinutes = newValue
+                    model.shortVideoMinutes = newValue
+                    model.finderMinutes = newValue
                 }
                 model.quotaChanged(category)
             }
@@ -331,9 +336,10 @@ struct ReportTabView: View {
 
                 // 今日各账本
                 Section {
-                    ledgerRow(title: "短视频", minutes: model.todayLedger.shortVideoMinutes, limit: model.limitMinutes(for: .shortVideo))
+                    ledgerRow(title: "其他共用（短视频+视频号）", minutes: model.todayLedger.shortVideoMinutes + model.todayLedger.finder.minutes, limit: model.limitMinutes(for: .sharedOther))
                     ledgerRow(title: "游戏", minutes: model.todayLedger.gamesMinutes, limit: model.limitMinutes(for: .games))
-                    ledgerRow(title: "视频号", minutes: model.todayLedger.finder.minutes, limit: model.limitMinutes(for: .finder))
+                    ledgerRow(title: "· 其中短视频", minutes: model.todayLedger.shortVideoMinutes, limit: model.limitMinutes(for: .shortVideo))
+                    ledgerRow(title: "· 其中视频号", minutes: model.todayLedger.finder.minutes, limit: model.limitMinutes(for: .finder))
                     HStack {
                         Text("视频号网络侧字节")
                         Spacer()
