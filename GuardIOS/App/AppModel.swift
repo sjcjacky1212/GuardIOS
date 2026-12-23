@@ -172,30 +172,31 @@ final class AppModel: ObservableObject, @unchecked Sendable {
         let short = store.int(forKey: SharedKeys.quotaShortMinutes, default: SharedKeys.quotaShortMinutesDefault)
         let games = store.int(forKey: SharedKeys.quotaGamesMinutes, default: SharedKeys.quotaGamesMinutesDefault)
         let finder = store.int(forKey: SharedKeys.quotaFinderMinutes, default: SharedKeys.quotaFinderMinutesDefault)
-        self.shortVideoMinutes = short
-        self.gamesMinutes = games
-        self.finderMinutes = finder
         // 迁移：旧版本只有分项 key、没有 quota_other_minutes。
         // 两把分项 key 仍在且为旧默认 40/20 时，视为旧数据并把默认统一到 35（用户已改过则保留自定值）。
         let hasOther = store.hasValue(forKey: SharedKeys.quotaOtherMinutes)
         // 旧版本的用户可能自定义过分项额度（例如短视频 2 分钟、视频号 20 分钟）：两把分项 key 都在且互不相同 → 保留「取小」作为共用池。
         let legacyCustom = !hasOther && store.hasValue(forKey: SharedKeys.quotaShortMinutes) && store.hasValue(forKey: SharedKeys.quotaFinderMinutes) && short != finder
         let legacyDefaults = !hasOther && !legacyCustom && short == 40 && finder == 20 && !store.hasValue(forKey: SharedKeys.quotaGamesMinutes)
+        let shortValue = legacyDefaults ? SharedKeys.quotaShortMinutesDefault : short
+        let finderValue = legacyDefaults ? SharedKeys.quotaFinderMinutesDefault : finder
         if legacyDefaults {
-            self.shortVideoMinutes = SharedKeys.quotaShortMinutesDefault
-            self.finderMinutes = SharedKeys.quotaFinderMinutesDefault
             store.setInt(SharedKeys.quotaShortMinutesDefault, forKey: SharedKeys.quotaShortMinutes)
             store.setInt(SharedKeys.quotaFinderMinutesDefault, forKey: SharedKeys.quotaFinderMinutes)
         }
-        self.sharedOtherMinutes = hasOther ? store.int(forKey: SharedKeys.quotaOtherMinutes, default: SharedKeys.quotaShortMinutesDefault) : min(self.shortVideoMinutes, self.finderMinutes)
+        self.shortVideoMinutes = shortValue
+        self.gamesMinutes = games
+        self.finderMinutes = finderValue
+        let sharedValue = hasOther ? store.int(forKey: SharedKeys.quotaOtherMinutes, default: SharedKeys.quotaShortMinutesDefault) : min(shortValue, finderValue)
+        self.sharedOtherMinutes = sharedValue
         if hasOther {
             // 共用池是唯一入口：保证分项 key 与共用池一致。
-            store.setInt(self.sharedOtherMinutes, forKey: SharedKeys.quotaShortMinutes)
-            store.setInt(self.sharedOtherMinutes, forKey: SharedKeys.quotaFinderMinutes)
+            store.setInt(sharedValue, forKey: SharedKeys.quotaShortMinutes)
+            store.setInt(sharedValue, forKey: SharedKeys.quotaFinderMinutes)
         }
-        self.committedShortVideoMinutes = self.shortVideoMinutes
+        self.committedShortVideoMinutes = shortValue
         self.committedGamesMinutes = games
-        self.committedFinderMinutes = self.finderMinutes
+        self.committedFinderMinutes = finderValue
 
         // 推送配置（GuardCore.PushConfig：barkKey / ntfyTopic / wecomKey / ntfyServer）
         var pc = PushConfig(barkKey: store.string(forKey: SharedKeys.barkKey) ?? "",
