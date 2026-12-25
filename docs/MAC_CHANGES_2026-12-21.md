@@ -225,3 +225,61 @@ C) 真机首跑问题（详见 `docs/AUDIT_2026-12-21.md` 第二轮）：
 （以上 4 处为本机改动，未 push；行号以当前工作区为准：AppModel init ≈ 175-200、QuotaCategory.title ≈ 797；Monitor `otherSharedLimitOrDefault` ≈ 315；Tunnel `otherSharedLimitMinutes` ≈ 605、`buildConfig` ≈ 716-730。）
 
 Apple 账号（23 日 18:30）：Xcode 仍为 Personal Team `WP6MJBR6RP`（isFreeProvisioningTeam=1）；Safari 读 developer.apple.com 时 AppleEvent 超时（Safari 未响应），未重读页面；16:45 时仍为「杰聪 孙 (待处理) / 立即完成购买」。**账号未激活，未重试 free team 签名。**
+
+---
+
+## 2026-12-25 同步 Android 12/25 进展（共用池 30/30 · 远程控制 · 本机 Shield 操作）+ APK 对照 + 自查
+
+背景：Windows 侧把 2026-12-25 安卓 GuardApp 进展（共用池 30 分钟 = 短视频+视频号，游戏 30 分钟；手机本机到额按 App 断网；到额通知；Pi remote `youtube_block/game_block/unlock` 手动优先）移植成 iOS 代码副本放在 `/private/tmp/guardios_code_20261225/`（独立副本，结构同 ~/GuardIOS；TunnelProvider 本轮未改）。Mac 侧负责审查、并轨、编译、测试、模拟器 E2E。
+
+### 并轨（先备份，未 clean）
+- 备份：`cp -a ~/GuardIOS ~/GuardIOS_bak_20261225`（整目录副本）。
+- 只替换本次副本里的 12 个文件（+ 3 个新文件）：GuardCore `QuotaEngine.swift` / `PoolQuota.swift`(新) / 测试 `QuotaEngineTests.swift` / `PoolQuotaTests.swift`(新)；App `AppModel.swift` / `ContentView.swift` / `FinderModels.swift` / `LedgerStore.swift` / `QuotaProgress.swift`(新) / `GuardRemoteClient.swift`(新) / `GuardRemoteSettingsView.swift`(新)；Monitor `DeviceActivityMonitorExtension.swift`。副本里的空文件 `_probe` 未拷。
+- 保留 Mac-only：`GuardIOSApp.swift`（通知 delegate）、`ShieldActionExtension.swift`（已无 FamilyControls import）、`TunnelProvider.swift`（16.4 编译修复、10.8.0.2、30 秒 ledger 节流等）、`project.yml` 的 ShieldExt excludes / 主 App networkextension、`tools/check_project.py`、`scripts/mac/*`、`docs/*` Mac-only 文档。
+- 注意：副本在 17:54 又被更新过一次（AppModel 从 58402 字节变为 57352，Windows 侧删除了重复的同步方法 `applyRemoteShieldAndPersist(_:) -> Bool`），并轨时以最新副本为准。
+
+### 编译/测试修复（Windows 侧副本在本机 Xcode 16.4 下不能直接编译，已修）
+1. `GuardIOS/App/QuotaProgress.swift` 被 Monitor target 使用但不在其 sources；`GuardQuotaProgress` 中有三个方法依赖 App 侧 `DailyLedger` 类型。
+   → 把纯逻辑部分移到 `GuardCore/Sources/GuardCore/GuardQuotaProgress.swift`（App/Monitor/Tunnel 共享），依赖 `DailyLedger` 的 `shortVideoEstimate/gamesEstimate/finderEstimate` 留在 App 侧 `GuardIOS/App/QuotaProgress.swift` 的 extension（internal，因 `DailyLedger` 为 internal）。
+2. `GuardCore/Sources/GuardCore/PoolQuota.swift`：`GuardEnforcement` 需 `Codable`（Monitor/App 里 `JSONDecoder().decode(GuardEnforcement.self, ...)`）；`GuardCompanionResponse` 由 `private` 改 `public`（AppModel 要解码）；`GuardCompanionBridge` 由 `enum` 改 `struct` 并添加 `public init()`（AppModel 里 `GuardCompanionBridge().pull(...)`）；`CommandLease` 加 `Codable`（App 用 `JSONEncoder/Decoder`）。
+3. `GuardIOS/Monitor/DeviceActivityMonitorExtension.swift`：`Keys` 缺 `quotaProgress`（`"guard_quota_progress"`，与 SharedKeys 一致）→ 补；`d.status(at: Keys.quotaProgress)` 不存在 → 改 `d.data(forKey: Keys.quotaProgress)`（两处读取，line ~110 / ~486）。
+4. `GuardIOS/App/FinderModels.swift`：`SharedKeys.quota*Default` 现在引用 `GuardQuotaDefaults` → 补 `import GuardCore`。
+5. `GuardIOS/App/AppModel.swift:872`：`SharedKeys.companionMode` 不存在 → `SharedKeys.companionPaired`（同一个 key `"companion_mode"`）。
+6. `GuardIOS/App/GuardRemoteClient.swift:28-31`：`q?.port = ...; q?.queryItems = (q?.queryItems ?? []) + [...]` 对同一个可选变量读写叠加导致独占访问错误（"overlapping accesses to 'q'"）→ 先 `guard var q = URLComponents(...)` 再设置。
+7. **PoolQuota 逻辑 bug（测试抓到）**：`PoolQuotaTests.testSourceCannotDoubleChargeOrMissAfterThrottledEstimate` 第 24 行失败（期望 exceeded 实得 normal）——`automaticExceeded = reached || minimumExceeded.map { limitMinutes > 0 && $0 >= limitMinutes } ?? false` 只把「已确认到额额度 ≥ 当前额度」算到额；注释写「调高目标后仍不得重新放行」、测试也要求「曾在 30 确认到额的来源，在额度调到 40 后仍为 exceeded」。→ 改为 `automaticExceeded = limitMinutes > 0 && (reachedInSource || minimumExceeded != nil)`（`reached` 本身仍由 `limitMinutes > 0 && reachedInSource` 计算，0=不限不拦）。
+   （GuardCore 测试从 55 增到 **60**：55 + PoolQuotaTests 5。）
+
+### 验证结果（本机 Xcode 16.4 / iOS 18.5 SDK，Mac 屏锁着）
+- `xcodegen generate` ✅；无签名 `xcodebuild`（generic/platform=iOS）→ **BUILD SUCCEEDED，0 error**；Swift 警告 10 条左右（Monitor `applyShields` 返回值未用 ×3、Tunnel `self` 未用、AppModel `status` 捕获非 Sendable ×2、`center` 未用等，均非阻塞；`appintentsmetadataprocessor` 噪声另计）。
+- `cd GuardCore && swift test` → **Executed 60 tests, with 0 failures**（55 + PoolQuotaTests 5）。
+- `scripts/mac/verify_all.sh` → 全绿（check_project PASS 97 / FAIL 0 / WARN 3、parse 19 文件 OK、smoke ALL OK、xcodebuild -list、无签名编译、swift test）。
+- **注意**：Windows 侧说的「ConfigStore 持久化单项 Windows 平台问题」在 Mac 上不存在——本机 60 个测试全过。
+
+### 模拟器 E2E（iPhone 16 / iOS 18.6 + iPhone 16e / 18.6）
+- **全新安装（iPhone 16e，全新 App Group）**：App 启动后 App Group `group.com.sjcj.guard.plist` = `guard_quota_schema=2026-12-25`、`quota_other_minutes=30`、`quota_games_minutes=30`、`quota_short_minutes=30`、`quota_finder_minutes=30` → 管控页 OCR：**「其他共用（短视频 + 视频号）额度 30 分钟/天 · 已用 0/30 · 正常」「游戏 额度 30 分钟/天 · 已用 0/30 · 正常」**；页脚「其他共用（短视频＋视频号）默认 30 分钟；游戏独立 30 分钟」。授权状态「未授权」（全新安装，正常）+ 通知授权弹窗。
+- **旧用户（iPhone 16 模拟器，已有 App Group 35/20）**：覆盖安装新版本后保持 **35/20**（未被 30/30 覆盖）→ 管控页 OCR「其他共用… 额度 35」「游戏 额度 20」。原因：旧 App Group 里已有 quota 键 → `GuardQuotaStore.prepareLegacyDefaults(existingKeys:)` 的 `hasQuota` 为 true → 返回 false，不写 30/30。✓
+- **三 Tab + 设置→远程控制（XCUITest，临时 UI 测试 target，验证完已移除）**：XCUITest `testTabsAndRemoteSettingsOpen` passed —— 管控 / 报表 / 设置 三个 tab 存在；设置页滚动后找到「远程控制与外部执行」并 tap → 打开远程设置页（导航标题「远程控制与外部执行」；按钮「屏幕时间：屏蔽视频/视频号」「屏幕时间：屏蔽游戏」「临时放行屏幕时间」存在）；返回后报表页有「其他共用（短视频+视频号）」，管控页有「其他共用」。
+  （注：Mac 屏幕此时处于锁屏态，CGEvent 合成点击无法送达 Simulator，所以这一轮用 XCUITest 做点击验证；临时 `project.yml` 的 `GuardUIUITests` target 已在验证后删除并重新 `xcodegen generate`，工作区不留。）
+- 说明：模拟器里 family controls 在全新安装显示「未授权」；已授权的 iPhone 16 模拟器上（旧数据）仍显示「已授权」。
+
+### 本轮没验证的（诚实列出）
+- **真机**：Apple 账号仍是免费 Personal Team `WP6MJBR6RP`（`isFreeProvisioningTeam=1`），**未付款/未激活**；Safari 读取 developer.apple.com 时 AppleEvent 超时（Mac 锁屏），本轮未重读网页；iPhone 12 Pro 已连接但 `devicectl` 显示 unavailable（锁屏）。→ 无签名/未上真机；未重试 free team 签名。
+- **三个本地 Shield 操作（屏蔽视频/游戏、临时放行）真实生效**：需真机（ManagedSettings + DeviceActivity 回调 + 屏幕时间授权），模拟器上无法验证 Screen Time 屏蔽是否真的应用到 App；代码路径为：`requestRemoteAction` → `applyRemoteShieldAndPersist` 写 `guard_companion_command`/`guard_quota_progress`/`guard_enforcement` → `registerMonitoring()` 触发 Monitor `intervalDidStart` → `applyRemoteControl` → `saveShields`（默认 store + `guard` store 写/清 `shield.applications` / `shield.applicationCategories`）→ `appliedShields` 写入后 `awaitRemoteConfirmation` 最多等 3 秒核对，未确认不 ACK。**未验证的是系统是否真的按 Screen Time 显示屏蔽。**
+- **Pi 远程轮询（/pull /ack）与安卓桥接（companion）**：没有 Pi/安卓配对；`GuardRemoteTransport` 联网请求未实测；Pi 未配置时 App 不联网（`RemoteServerConfig` 校验失败即 `remoteCommandStatus = "未配置 Pi…"`，`refreshRemoteOnce` 直接 return；`saveRemoteSettings` 留空 → 仅本机）。
+- **APK 对照**：安卓侧「到额按 App 断网」的 VPN 能力 iOS 没有（无 Per-App VPN，需 MDM）；iOS 的视频「断网」按钮只做 Screen Time Shield（UI 已标「不是网络断网」）；Tunnel 仍只是 DNS-only（10.8.0.2/32，只拦视频号 DNS），不是全流量；安卓 «按 App 断网» 仍由受控安卓执行（桥接默认关闭）。
+
+### 2026-12-25 补充：AppModel.shieldRefresh（DeviceActivity 刷新窗口）审查
+
+Windows lead 在 17:54 更新副本 AppModel：新增 `DeviceActivityName.shieldRefresh = DeviceActivityName("guard_shield_refresh")`；`armShieldRefreshIfPossible()` 以当前本地时分秒为 start、+900 秒为 end（15 分钟、`repeats: false`、`events: [:]`）注册；`registerMonitoring()` 成功后调用 `requestShieldRefresh()`；另在 `saveSelection()` 里也调了一次 `requestShieldRefresh()`。本机已确认工作区 AppModel 与该新版一致（仅保留我的 `SharedKeys.companionPaired` 修正）。
+
+逐项核查：
+1. **API 签名/编译**：`DeviceActivitySchedule(intervalStart:intervalEnd:repeats:warningTime:)`、`stopMonitoring([.shieldRefresh])`、`startMonitoring(.shieldRefresh, during:events: [:])` 均在 Xcode 16.4 / iOS 18.5 SDK 下编译通过（BUILD SUCCEEDED、0 error）。`DateComponents(hour:minute:second:)` 用作 intervalStart/intervalEnd 可编译；窗口正好 900 s = Apple 的 15 分钟最短 interval，`repeats:false`、无阈值事件。
+2. **只有 approved 才申请 / 不抢 daily**：改前 `requestShieldRefresh()` 用的 `guard authorizationStatus == .approved` 是 @Published 镜像（刚授权那一刻可能仍是旧值 → 首次可能不申请）。→ 改为 `guard AuthorizationCenter.shared.authorizationStatus == .approved`（权威值）。`armShieldRefreshIfPossible()` 只 `stopMonitoring([.shieldRefresh])`（按名称，不会停 `daily`），再 `startMonitoring(.shieldRefresh, …)`。`performRegisterMonitoring` 的顺序：`stopMonitoring()`（全部）→ `startMonitoring(.daily)` → `requestShieldRefresh()` → `stopMonitoring([.shieldRefresh])` → `startMonitoring(.shieldRefresh)` → `daily` 保留 ✓；未授权分支 `stopMonitoring()`（全部）清掉 `daily` 与 `shieldRefresh` ✓。
+   另修一处：改前 `requestShieldRefresh()` 里还有 `remoteRefreshNeeded = true`（与 Pi 远程开关共用该标志）→ 每次注册监控会把设置页「启用 Pi 远程控制」开关显示为开、并在前台触发一次 `refreshRemoteOnce()`（无 URL 时会改写 `remoteCommandStatus`）。这不像该函数的本意（函数注释只说拉开 Shield 刷新窗口），已移除该行；`remoteRefreshNeeded` 只由 `setRemoteLoop`/`startRemoteLoopIfConfigured` 设置。
+   Monitor 侧 `intervalDidStart(for:)` 已对 `activity.rawValue != "daily"` 走 `applyShields(now:rollDay: true, allowRelease: true, attempt: true)`（含 `applyRemoteControl` 读 `guard_companion_command`），与 App 的刷新窗口配合；`guard_refresh_request` 键被写入但无人读取（无害，留备注）。
+3. **无网络仍走系统 Shield / 不伪造 ACK**：三个本机按钮 → `requestRemoteAction` → `applyRemoteShieldAndPersist(cmd)`：只在主线程写 `guard_companion_command` / `guard_quota_progress` / `guard_enforcement` 后 `registerMonitoring()`（daily）→ `requestShieldRefresh()`（shield_refresh）→ Monitor `intervalDidStart`(refresh) → `applyRemoteControl` → `saveShields` → 写 `guard_applied_shields`；主 App `awaitRemoteConfirmation(cmd)` 最多 15×200ms 轮询 `applied_shields`，未确认就返回 false → `requestRemoteAction` 显示「操作尚未得到系统确认…」不报成功；Pi 侧只在 `applyRemoteShieldAndPersist` 返回 true 后才 `snapshot.markProcessed()` 并发送 `/ack`。整条链路不依赖网络（飞机模式也可执行 Shield）；`GuardRemoteTransport` 仅在配置了 Pi 且用户开启远程时使用。**本轮仍未在真机验证 Shield 是否真的生效**（模拟器不行）。
+4. **重复定义/引用**：`DeviceActivityName.shieldRefresh` 只在 `AppModel.swift:14` 定义一次；全仓库 `guard_shield_refresh` 字面量只此一处；`AppModel.swift` / Monitor 内无同名 `func` 重复（grep 检查）；`DeviceActivityName.daily` 仍唯一。无 `DeviceActivityEvent.Name` 冲突。Monitor 按 `rawValue != "daily"` 识别刷新活动，无第二处引用。
+   `Frame`/`停止` API：`stopMonitoring([.shieldRefresh])` 是带参数版本（Apple `stopMonitoring(_ activities: [DeviceActivityName])`），不会误停其他活动。
+
+验证：`xcodebuild` 无签名 BUILD SUCCEEDED（0 error）、`swift test` 60/0、`scripts/mac/verify_all.sh` 全绿、`check_project` PASS 97/FAIL 0/WARN 3。
+未改：没有给主 App 加 ManagedSettings 权限（仍只 Monitor 写）；未 commit/push。

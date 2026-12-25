@@ -42,7 +42,7 @@ final class QuotaEngineTests: XCTestCase {
         XCTAssertEqual(l.level(.shortVideo), 2)
     }
 
-    /// 2026-12-22 Android 版改为「其他共用 35 分钟 + 游戏 20 分钟」；iOS 保留三本设备侧账本，
+    /// 2026-12-22 Android 版改为「其他共用 35 分钟 + 游戏 20 分钟」；iOS 保留分项账本，
     /// 并在 GuardCore 增加 sharedOther 汇总类别（rawValue other_shared）供 UI 合并展示。
     func testSharedOtherCategorySupportsPoolThresholds() {
         var l = DailyQuotaLedger(date: "2026-12-22", limits: [.sharedOther: 35, .games: 20])

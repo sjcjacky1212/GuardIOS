@@ -60,7 +60,7 @@ GuardIOS/
 
 | 模块 | 职责 |
 |---|---|
-| `QuotaEngine.swift` | 配额状态机 `normal < 80% warning < 100% exceeded`（分钟与秒两种整数判定，`limit ≤ 0` 表示不限）；`QuotaCategory`（shortVideo / games / finder / sharedOther，rawValue `short_video`/`games`/`finder`/`other_shared`；sharedOther 为 2026-12-22 与 Android 对齐的「其他共用 35 分钟」汇总类别）；`DailyQuotaLedger`（日期键、账本、`notifiedLevel` 只升不降、`exceedCount`、跨日 `resetIfNeeded`）；`DayKey` 日期工具 |
+| `QuotaEngine.swift` | 配额状态机 `normal < 80% warning < 100% exceeded`（分钟与秒两种整数判定，`limit ≤ 0` 表示不限）；`QuotaCategory`（shortVideo / games / finder / sharedOther，rawValue `short_video`/`games`/`finder`/`other_shared`；sharedOther 与 Android 的共用池类别对齐（iOS 不逐 App 计量，仅估计用））；`DailyQuotaLedger`（日期键、账本、`notifiedLevel` 只升不降、`exceedCount`、跨日 `resetIfNeeded`）；`DayKey` 日期工具 |
 | `ActiveMinuteBucket.swift` | 60 秒桶 × 字节阈值 → 活跃分钟。桶号 = `ts / 60`，进入新桶时结算上一桶（`bytes ≥ bytesPerBucket` 记 1 分钟），空桶不计，乱序累加到当前桶，`flush()` 结算当前桶，`reset()` 清零 |
 | `DomainMatcher.swift` | 视频号域名匹配：精确域名或 `.suffix` / `*.suffix` 后缀（大小写无关、忽略结尾点）；`ambiguousDomains` 默认不计；`IPDomainMap` DNS 应答 A 记录 → IP→域名映射（带 TTL 过期） |
 | `DNSParser.swift` | RFC 1035 解析（名称压缩指针、A/CNAME 答案，容忍损坏报文）；`buildNXDomain(for:)` 构造 NXDOMAIN 应答；`buildAnswer` 构造测试应答 |
@@ -70,13 +70,13 @@ GuardIOS/
 | `GuardCoreResource.swift` | 在多个 Bundle 中探测 `finder_domains.json`（iOS 工程里不使用 `Bundle.module`） |
 | `PacketBuilder.swift` | 纯字节级 IPv4/UDP 包构造与解析（`PacketTools` 校验和/伪首部/IPv4 头、`PacketParser.parse`/`buildUDP`、`ParsedPacket`）——从 Tunnel 扩展提取，使隧道最易错的报文编解码可在 Windows 单测；Tunnel 只保留 socket/隧道 I/O |
 
-单测（`GuardCore/Tests/GuardCoreTests/`，共 55 个）：`QuotaEngineTests` 7（含 sharedOther 共用池 35 分钟 + 游戏 20 分钟阈值）、`ActiveMinuteBucketTests` 9、`DomainMatcherTests` 6（含 `IPDomainMap`）、`DNSParserTests` 7、`SNIParserTests` 7、`ConfigStoreTests` 6、`PushPayloadTests` 6（企业微信纯文本）、`PacketBuilderTests` 7（校验和测试向量经独立 Python 实现交叉验证；buildUDP→parse 往返；分片/IPv6/截断拒绝；TCP 解析）。`Fixtures/` 中 `hello_finder.bin`、`hello_wechat.bin`、`answer.bin` 是结构合法的**合成**样本（非真机抓包），`finder_domains.json` 与 `config/` 同源。
+单测（`GuardCore/Tests/GuardCoreTests/`，共 60 个）：`QuotaEngineTests` 7（含 sharedOther 阈值回归，默认共用池 30 分钟 + 游戏 30 分钟；另 PoolQuotaTests 5 项覆盖防重复计数、手动覆盖、回执和桥接）、`ActiveMinuteBucketTests` 9、`DomainMatcherTests` 6（含 `IPDomainMap`）、`DNSParserTests` 7、`SNIParserTests` 7、`ConfigStoreTests` 6、`PushPayloadTests` 6（企业微信纯文本）、`PacketBuilderTests` 7（校验和测试向量经独立 Python 实现交叉验证；buildUDP→parse 往返；分片/IPv6/截断拒绝；TCP 解析）。`Fixtures/` 中 `hello_finder.bin`、`hello_wechat.bin`、`answer.bin` 是结构合法的**合成**样本（非真机抓包），`finder_domains.json` 与 `config/` 同源。
 
 ### 3.2 主 App（`GuardIOS/App`，SwiftUI，iOS 16+，仅 iPhone 竖屏）
 
 - 启动：`GuardIOSApp` 创建 `AppModel`，启动时刷新授权状态、初始化隧道（若期望开启但未连接则重连）、注册监控；回到前台（`applicationDidBecomeActive`）刷新状态并在 VPN 未连通时补发推送。
 - 三个 Tab（`ContentView`）：
-  1. **管控**：屏幕使用时间授权（`AuthorizationCenter.shared.requestAuthorization(for: .individual)`）、监控对象（`FamilyActivityPicker` 选择短视频 App / 游戏类别 / 域名，保存后重新注册监控）、每日额度（2026-12-23 与 Android 版同步：**其他共用 35 分钟**（短视频 + 视频号；iOS 上小红书/快手/斗鱼无法逐 App 计量，共用池只汇总短视频 + 视频号）+ **游戏 20 分钟**；≤0 表示不限）、监控注册状态与「重新注册监控」、视频号隧道开关与「只计量 / 超额丢包（阻断模式）」、视频号域名配置摘要。
+  1. **管控**：屏幕使用时间授权（`AuthorizationCenter.shared.requestAuthorization(for: .individual)`）、监控对象（`FamilyActivityPicker` 选择短视频 App / 游戏类别 / 域名，保存后重新注册监控）、每日额度（2026-12-25 默认 **其他共用 30 分钟**、**游戏 30 分钟**，老用户存储值保留；只有无已有配额键的新安装写入 30/30。iOS 共用池是短视频阈值与视频号 DNS 活跃分钟的估算，不逐 App、不是两块平方相加；≤0 表示不限）、监控注册状态与「重新注册监控」、视频号隧道开关与「只计量 / 超额丢包（阻断模式）」、视频号域名配置摘要。
   2. **报表**：今日账本（其他共用 = 短视频 + 视频号合计、游戏分钟数、分项明细、视频号查询计数、规则模式）、阈值事件最近记录（新的在前，最多 100 条）、「发送测试推送」。
   3. **设置**：推送配置（Bark Key、ntfy 主题、ntfy 服务器、企业微信 Key，「保存推送配置」）、视频号域名配置的可选远程 URL（`finder_domains_remote_url`，「保存远程 URL」；留空并保存 = 移除，Tunnel 每小时拉取）、App Group 存储状态与「重新读取 App Group 数据」、版本、系统信息、设备端说明/已知限制。
 - `AppModel.registerMonitoring()`：`stopMonitoring()` 后 `startMonitoring(.daily, during: 每日 00:00–00:00 全天 repeats, events:)`，事件名为 `shortVideo` / `games`，阈值为对应配额分钟；选择集为空的事件跳过；两个事件都为空时仍注册空 events 的日程以驱动 Monitor 的日重置。
@@ -91,7 +91,7 @@ GuardIOS/
 |---|---|
 | `intervalDidStart`（每日 00:00 日程开始） | 清空默认 `ManagedSettingsStore()` 与命名 store `ManagedSettingsStore(named: "guard")` 的全部设置（次日 0 点解锁）；写 `last_interval_start`；清理非今日的防抖键 `notified_*`；写「今日账本」（`date`=今天、短视频/游戏分钟清零、同步三个限额与 `tunnelEnabledForFinder`，视频号子对象仅在其日期不是今天时清零）；发 Darwin 通知 `GuardLedgerDidChange` |
 | `intervalDidEnd` | 只记录 `last_interval_end` |
-| `eventDidReachThreshold`（`shortVideo` / `games`） | ① 上锁：`shortVideo` → 两个 store 的 `shield.applications = selection.applicationTokens`；`games` → `shield.applicationCategories = .specific(selection.categoryTokens)`；② 追加 `threshold_events` 日志；③ 账本写入（到额时已用分钟按额度记录）+ `events` 追加 `level: "exceeded"` 事件；④ 同一天同一事件只发一次：本地通知（「GuardApp 到额」/「短视频今日额度已用完，已上锁」等）+ `pending_pushes` 入队 |
+| `eventDidReachThreshold`（`shortVideo` / `games`） | ① 上锁：`shortVideo` → 两个 store 的 `shield.applications = selection.applicationTokens`；`games` → `shield.applicationCategories = .specific(selection.categoryTokens)`；② 追加 `threshold_events` 日志；③ 账本写入（到额时已用分钟按额度记录）+ `events` 追加 `level: "exceeded"` 事件；④ 同一天同一事件只发一次：本地通知（「GuardApp 到额」/「今日额度已用完，已上锁」）+ `pending_pushes` 入队 |
 | `eventWillReachThresholdWarning` | 只预警不上锁（上锁只在 `eventDidReachThreshold`）；`threshold_events` 记 `shortVideo.warning` 等；`events` 追加 `level: "warning"`（「已用 80%（约 N/M 分钟）」）；本地通知「GuardApp 预警：已用 80%」+ `pending_pushes` 入队（每日每事件一次） |
 
 Monitor 发的本地通知与入队的待发推送来自同一次回调（文案相同），推送由 Tunnel 进程异步发送。
@@ -265,7 +265,7 @@ xcodebuild -project GuardIOS.xcodeproj -scheme GuardIOS -configuration Debug \
 
 - **`rule_mode` 默认是 `meter`**：默认只计量，不拦截；需要超额 NXDOMAIN 时由用户在「管控」页打开「超额丢包（阻断模式）」。（该逻辑近期被并发修改过：早期版本无论模式都会拦截，以构建用的源码为准。）
 - **`quota_*_minutes` = 0**：主 App 文案写「额度 ≤ 0 表示不限」。视频号侧已按「键不存在才回退默认 35，显式 0 = 不限」实现；短视频/游戏侧 Stepper 若允许调到 0，`registerMonitoring()` 会跳过对应事件（即不上锁也不预警），日重置日程仍会注册。
-- **共用池（与 Android 版 2026-12-22 对齐）**：Android 的 `other_shared` = 短视频 + 视频号 + 小红书/快手/斗鱼合计 35 分钟。iOS 的系统限制（FamilyControls 只给应用/类别合计的阈值事件、没有逐 App 使用时长接口；小红书/快手/斗鱼也没有可用的网络侧识别）导致这三款 App **无法在 iOS 上逐 App 计量**——iOS 的「其他共用」只汇总「短视频（阈值事件，到额时按额度记）+ 视频号（隧道活跃分钟）」。Android 侧的远程断网（短视频/游戏各自的 VPN 断网 + 视频号全屏遮罩）在 iOS 上由系统能力替代：短视频/游戏到额由 DeviceActivity 阈值事件上锁（Shield），视频号到额由隧道 block 模式回 NXDOMAIN。
+- **共用池（2026-12-25 对齐 Android 的默认值）**：Android 的 `other_shared` = 短视频 + 视频号 + 小红书/快手/斗鱼合计 30 分钟，游戏 30 分钟。iOS 的「其他共用」只估算短视频阈值事件与视频号 DNS 活跃分钟；小红书/快手/斗鱼无法在 iOS 逐 App 计量。两次分项到额按同一池判定，不能把估算分钟简单相加。远程「视频断网 / 游戏断网 / 临时放行」在 iOS 只操作 Screen Time 显示（Shield），**不是按 App 阻断联网**；实际到额由 Screen Time 阈值上锁。Android 的自动断网仍由安卓本地 VPN 执行，Pi 可强制覆盖优先；iOS 不冒充 Per-App VPN。
 - **域名配置热更新**：主 App 启动时把 bundle 内 `finder_domains.json` 写入 App Group `finder_domains_json`；设置页「视频号域名配置（可选远程更新）」可填 `finder_domains_remote_url`（http/https，留空并保存 = 移除）——Tunnel 每小时拉取该 URL 的 JSON，经 `ConfigStore.validate` 校验且版本号不降级才写入 `finder_domains_json`。（`docs/W1_CALIBRATION.md` §4 提到的键名以 App Group `finder_domains_remote_url` 为准。）
 - **`guard` 命名 store**：Monitor 在默认 store 与命名 store `guard` 两处都上锁、都清空；主 App 没有读取或使用 `guard` store。
 - **Monitor 里的 `QuotaEngine`**：仅用 `QuotaEngine.warningMinutes(for:)` 计算 80% 预警分钟数（近期代码已从原来的恒等校验改为实际使用）。

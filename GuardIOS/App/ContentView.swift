@@ -61,7 +61,7 @@ struct ControlTabView: View {
                 } header: {
                     Text("每日额度")
                 } footer: {
-                    Text("其他共用（短视频 + 视频号）35 分钟；游戏独立 20 分钟。iOS 无法逐 App 精确计量：短视频按系统阈值事件、视频号按隧道活跃分钟；小红书/快手/斗鱼在 iOS 上没有逐 App 计量通道（系统限制），共用池在 iOS 上只汇总短视频 + 视频号。额度 ≤ 0 表示不限。")
+                    Text("其他共用（短视频 + 视频号）默认 30 分钟；游戏独立 30 分钟。旧版本保存的额度不自动改写。iOS 没有逐 App 精确计时：共用池汇总短视频阈值与视频号网络活跃分钟，显示是估算值；小红书/快手/斗鱼无法在 iOS 逐 App 计量。额度 ≤ 0 表示不限。")
                         .font(.footnote)
                 }
 
@@ -266,7 +266,7 @@ struct ControlTabView: View {
             )) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("视频号计量隧道")
-                    Text("关闭后视频号只由系统阈值事件管控（无法区分视频号用量）")
+                    Text("关闭后视频号走 Screen Time 的短视频合计阈值，无法仅识别视频号。网络隧道只识别 DNS，不是抖音或游戏 App 的联网阻断。")
                         .font(.footnote).foregroundColor(.secondary)
                 }
             }
@@ -291,8 +291,8 @@ struct ControlTabView: View {
                 }
             )) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("超额丢包（阻断模式）")
-                    Text("关闭=只计量不拦截；开启=视频号超额后丢弃其流量（微信聊天/支付不受影响）")
+                    Text("超额时丢弃视频号 DNS（阻断模式）")
+                    Text("只拦截视频号相关 DNS；不是按 App 断网。已缓存 IP、DoH/DoT 可绕过；不能替代 Screen Time 屏蔽。")
                         .font(.footnote).foregroundColor(.secondary)
                 }
             }
@@ -336,9 +336,9 @@ struct ReportTabView: View {
 
                 // 今日各账本
                 Section {
-                    ledgerRow(title: "其他共用（短视频+视频号）", minutes: model.todayLedger.shortVideoMinutes + model.todayLedger.finder.minutes, limit: model.limitMinutes(for: .sharedOther))
-                    ledgerRow(title: "游戏", minutes: model.todayLedger.gamesMinutes, limit: model.limitMinutes(for: .games))
-                    ledgerRow(title: "· 其中短视频", minutes: model.todayLedger.shortVideoMinutes, limit: model.limitMinutes(for: .shortVideo))
+                    ledgerRow(title: "其他共用（短视频+视频号）", minutes: model.usedMinutes(for: .sharedOther), limit: model.limitMinutes(for: .sharedOther))
+                    ledgerRow(title: "游戏", minutes: model.usedMinutes(for: .games), limit: model.limitMinutes(for: .games))
+                    ledgerRow(title: "· 其中短视频", minutes: model.usedMinutes(for: .shortVideo), limit: model.limitMinutes(for: .shortVideo))
                     ledgerRow(title: "· 其中视频号", minutes: model.todayLedger.finder.minutes, limit: model.limitMinutes(for: .finder))
                     HStack {
                         Text("视频号网络侧字节")
@@ -427,7 +427,7 @@ struct ReportTabView: View {
         HStack {
             Text(title)
             Spacer()
-            Text("\(minutes) 分钟")
+            Text(limit > 0 ? "\(minutes) 分钟" : "已用 \(minutes) 分钟")
                 .bold()
             Text("/ \(limit) 分钟")
                 .font(.footnote).foregroundColor(.secondary)
@@ -552,10 +552,21 @@ struct SettingsTabView: View {
                 }
 
                 Section {
+                    NavigationLink {
+                        GuardRemoteSettingsView()
+                    } label: {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text("远程控制与外部执行")
+                            Text(model.companionPaired ? "已选择安卓桥接（非本机联网）" : (model.remoteRefreshNeeded ? "Pi 开关已启用" : "未启用 · 可选")).font(.footnote).foregroundColor(.secondary)
+                        }
+                    }
+                } header: { Text("可选远程能力") }
+
+                Section {
                     Text("1. iOS 没有无障碍读屏接口，视频号只能通过网络侧（隧道 DNS/SNI/字节）识别，微信聊天/支付/朋友圈不受影响。")
                     Text("2. DeviceActivity 只提供阈值事件（到 80% 预警、100% 到额），无法读取任意时刻的逐 App 精确时长；逐 App 精确报表只能由 DeviceActivityReport 扩展在系统托管视图内展示。")
                     Text("3. 阈值事件、视频号账本由扩展写入 App Group；主 App 仅在打开时展示与补报。")
-                    Text("4. 隧道在系统“设置→通用→VPN 与设备管理”中可见，用户可手动关闭；Always-on VPN 需监管/MDM 设备。")
+                    Text("4. iOS 不能按应用拦截联网。网络隧道只拦截识别到的视频号 DNS，不能阻断抖音、游戏 App 的联网。网络按钮控制的是 Screen Time 屏蔽；Android 执行需用受控安卓自己的 VPN 或 Pi。自用授权可在系统里关闭；MDM 才能强制监管。")
                     Text("5. 微信大版本更新后视频号域名可能变化，需要重跑校准并更新配置。")
                     Text("6. 需要付费 Apple Developer Program（Family Controls 能力）与真机联调；模拟器看不到真实用量。")
                 } header: {

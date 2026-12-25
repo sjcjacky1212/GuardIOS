@@ -12,6 +12,8 @@ struct FinderLedger: Codable, Equatable, Sendable {
     var thresholdMode: String = SharedKeys.ruleModeMeter
     /// 最近更新时间（unix 秒）。
     var lastUpdated: Double = 0
+    /// 有当分钟桶命中时的实时指示（+1 与分钟账同口径，不累计相加）。
+    var currentActiveMinutes: Int? = nil
 
     static func empty() -> FinderLedger { FinderLedger() }
 }
@@ -140,6 +142,8 @@ final class LedgerStore {
     static let eventDidChangeName = Notification.Name("GuardLedgerEventDidChange")
     /// 主 App 修改隧道期望开关后广播（隧道扩展可监听 userInfo["enabled"] 或直接读 App Group）。
     static let tunnelEnabledDidChangeName = Notification.Name("GuardTunnelEnabledDidChange")
+    /// 各来源到额/改额后的监管状态更新。该事件只读 App Group，不涉及网络。
+    static let quotaProgressDidChangeName = Notification.Name("GuardQuotaProgressDidChange")
 
     static let maxEvents = 100
 

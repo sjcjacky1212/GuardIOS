@@ -31,10 +31,9 @@ final class DeviceActivityMonitorExtension: DeviceActivityMonitor {
         static let quotaGamesMinutes = "quota_games_minutes"
         static let quotaFinderMinutes = "quota_finder_minutes"
         static let quotaOtherMinutes = "quota_other_minutes"
-        // 2026-12-22 与 Android 对齐：其他共用（短视频 + 视频号）35 分钟；游戏独立 20 分钟。
-        static let quotaShortMinutesDefault = 35
-        static let quotaGamesMinutesDefault = 20
-        static let quotaFinderMinutesDefault = 35
+        static let quotaShortMinutesDefault = GuardQuotaDefaults.sharedOtherMinutes
+        static let quotaGamesMinutesDefault = GuardQuotaDefaults.gamesMinutes
+        static let quotaFinderMinutesDefault = GuardQuotaDefaults.sharedOtherMinutes
         static let ledger = "ledger"
         static let events = "events"
         static let pendingPushes = "pending_pushes"
@@ -46,6 +45,8 @@ final class DeviceActivityMonitorExtension: DeviceActivityMonitor {
         static let lastIntervalEnd = "last_interval_end"
         static let thresholdEvents = "threshold_events"
         static let notifiedPrefix = "notified_"
+        /// 共用池状态证据（guard_quota_progress；与主 App SharedKeys.quotaProgress 一致）。
+        static let quotaProgress = "guard_quota_progress"
     }
 
     private static let appGroup = "group.com.sjcj.guard"
@@ -89,18 +90,28 @@ final class DeviceActivityMonitorExtension: DeviceActivityMonitor {
     // 导致 Shield/日志/通知丢失。sync 不会死锁：回调在系统线程，不在 workQueue 上。
 
     override func intervalDidStart(for activity: DeviceActivityName) {
-        Self.workQueue.sync { [weak self] in self?.handleIntervalDidStart() }
+        Self.workQueue.sync { [weak self] in
+            if activity.rawValue != "daily" {
+                self?.applyShields(now: Date(), rollDay: true, allowRelease: true, attempt: true)
+                return
+            }
+            self?.handleIntervalDidStart()
+        }
     }
 
     private func handleIntervalDidStart() {
         let now = Date()
-        // 次日 0 点解锁：清空所有 Shield 相关设置（默认 store 与 named store 都清）。
-        for store in stores {
-            store.clearAllSettings()
-        }
+        // 跨日先重新裁决（保留当天的远程强制屏蔽），再同步 shields，避免先清屏造成跨日空窗。
+        applyShields(now: now, rollDay: true, attempt: true)
         let d = defaults
         d.set(now, forKey: Keys.lastIntervalStart)
         let today = Self.todayString(now)
+        if !d.bool(forKey: GuardSharedKeys.remoteCompanion) {
+            var progress = GuardQuotaProgress.decode(d.data(forKey: Keys.quotaProgress))
+            if progress.date != today { progress = GuardQuotaProgress(day: today) }
+            // 新一天先后顺序：日替先写空进度，等监控和 Tunnel 的真实事件出现后再判到额。
+            if let data = try? JSONEncoder().encode(progress) { d.set(data, forKey: Keys.quotaProgress) }
+        }
         clearNotifiedKeys(prefix: Keys.notifiedPrefix, keepingSuffix: today, defaults: d)
         writeFreshLedger(today: today, now: now)
         postDarwin("GuardLedgerDidChange")
@@ -185,6 +196,99 @@ final class DeviceActivityMonitorExtension: DeviceActivityMonitor {
         enqueuePendingPush(title: title, body: body, at: now)
     }
 
+    // MARK: - 远程指令与 Screen Time 共用一个到额/覆盖裁决器
+
+    private let shieldGate = NSLock()
+
+    private func applyRemoteControl(now: Date) {
+        shieldGate.lock(); defer { shieldGate.unlock() }
+        let d = defaults
+        let today = Self.todayString(now)
+        guard let action = d.string(forKey: GuardSharedKeys.companionCommand), let cmd = RemoteCommandPolicy.normalize(action) else { return }
+        guard AuthorizationCenter.shared.authorizationStatus == .approved else { return }
+        var state = (try? JSONDecoder().decode(GuardEnforcement.self, from: d.data(forKey: GuardSharedKeys.enforcement) ?? Data())) ?? GuardEnforcement(day: today)
+        state.rollDay(today)
+        if cmd == "youtube_block" { state.video = .forceBlock; state.games = .follow }
+        if cmd == "game_block" { state.games = .forceBlock; state.video = .follow }
+        if cmd == "unlock" { state.video = .release; state.games = .release }
+        if let data = try? JSONEncoder().encode(state) { d.set(data, forKey: GuardSharedKeys.enforcement) }
+        d.removeObject(forKey: GuardSharedKeys.companionCommand)
+        _ = saveShields(cmd == "unlock" ? [] : (cmd == "youtube_block" ? [.video] : [.games]), allowRelease: true)
+    }
+    private func applyShields(now: Date = Date(), rollDay: Bool = false, allowRelease: Bool = true, attempt: Bool = false) -> Set<GuardBlock> {
+        if attempt { applyRemoteControl(now: now) }
+        shieldGate.lock(); defer { shieldGate.unlock() }
+        let d = defaults
+        let today = Self.todayString(now)
+        var state = (try? JSONDecoder().decode(GuardEnforcement.self, from: d.data(forKey: GuardSharedKeys.enforcement) ?? Data())) ?? GuardEnforcement(day: today)
+        if rollDay { state.rollDay(today) }
+        let completed = reachedLimits(today: today)
+        guard !d.bool(forKey: GuardSharedKeys.remoteCompanion) else { return [] }
+        var automatic = completed.short > 0 || completed.finder > 0
+        var gamesAutomatic = completed.games > 0
+        if !automatic, let l = legacyReached(today: today, shared: otherSharedLimitOrDefault(), games: limitOrDefault(Keys.quotaGamesMinutes, Keys.quotaGamesMinutesDefault)) {
+            automatic = l.video; gamesAutomatic = l.games
+        }
+        let video = PoolQuota(limitMinutes: otherSharedLimitOrDefault(), usedMinutes: 0, reachedInSource: completed.short > 0, minimumExceeded: completed.finder > 0 ? completed.finder : nil)
+        let games = PoolQuota(limitMinutes: limitOrDefault(Keys.quotaGamesMinutes, Keys.quotaGamesMinutesDefault), usedMinutes: 0, reachedInSource: completed.games > 0)
+        // 只在收到真实限额事件后判额；不从估算分钟推出“超过 30 还会持续券”。
+        let blocked = state.decide(today: today, videoExceeded: automatic || video.automaticExceeded, gamesExceeded: gamesAutomatic || games.automaticExceeded)
+        if let data = try? JSONEncoder().encode(state) { d.set(data, forKey: GuardSharedKeys.enforcement) }
+        if attempt { return saveShields(blocked, allowRelease: allowRelease) }
+        // 被动检查不抢写正在被主 App 更新的屏幕；下一次主动尝试（主 App 回前台、点刷新）再从文件读目标。
+        var stored = Set<GuardBlock>()
+        if let raw = d.stringArray(forKey: GuardSharedKeys.appliedShields) {
+            for x in raw { if let b = GuardBlock(rawValue: x) { stored.insert(b) } }
+        }
+        return stored
+    }
+
+    private func reachedLimits(today: String) -> (short: Int, finder: Int, games: Int) {
+        if let data = defaults.data(forKey: Keys.quotaProgress),
+           let p = try? JSONDecoder().decode(GuardQuotaProgress.self, from: data), p.date == today {
+            return (p.shortVideoReachedAtLimit, p.finderReachedAtLimit, p.gamesReachedAtLimit)
+        }
+        return (0, 0, 0)
+    }
+
+    private func legacyReached(today: String, shared: Int, games: Int) -> (video: Bool, games: Bool)? {
+        let l = readLedger()
+        guard l["date"] as? String == today else { return nil }
+        let short = (l["shortVideoMinutes"] as? Int) ?? 0
+        let game = (l["gamesMinutes"] as? Int) ?? 0
+        let shortLimit = limitOrDefault(Keys.quotaShortMinutes, Keys.quotaShortMinutesDefault)
+        return ((shortLimit > 0 && short >= min(shared, shortLimit)) || ((l["finderExceeded"] as? Bool ?? false) && shared > 0), games > 0 && game >= games)
+    }
+
+    /// 由 App 的屏幕时间主流程写：实际 Screen Time 的到额/远程命令最后一道在这里落。
+    private func saveShields(_ blocked: Set<GuardBlock>, allowRelease: Bool) -> Set<GuardBlock> {
+        let d = defaults
+        var prior = Set<GuardBlock>()
+        if let raw = d.stringArray(forKey: GuardSharedKeys.appliedShields) { for x in raw { if let b = GuardBlock(rawValue: x) { prior.insert(b) } } }
+        var selection: FamilyActivitySelection? = nil
+        if let data = d.data(forKey: Keys.selection) { selection = try? JSONDecoder().decode(FamilyActivitySelection.self, from: data) }
+        let installed: Set<GuardBlock> = blocked.filter { block in
+            block == .video ? selection?.applicationTokens.isEmpty == false : selection?.categoryTokens.isEmpty == false
+        }
+        var applied = prior
+        for store in stores {
+            let clearVideo = allowRelease && (prior.contains(.video) || store.shield.applications != nil)
+            if installed.contains(.video) {
+                if let apps = selection?.applicationTokens, !apps.isEmpty { store.shield.applications = apps }
+            } else if clearVideo { store.shield.applications = nil }
+            var clearGames = false
+            if allowRelease && (prior.contains(.games) || store.shield.applicationCategories != nil) {
+                if case .specific? = store.shield.applicationCategories { clearGames = true }
+            }
+            if installed.contains(.games) {
+                if let cats = selection?.categoryTokens, !cats.isEmpty { store.shield.applicationCategories = .specific(cats) }
+            } else if clearGames { store.shield.applicationCategories = nil }
+        }
+        applied = installed
+        d.set(applied.map { $0.rawValue }, forKey: GuardSharedKeys.appliedShields)
+        return applied
+    }
+
     // MARK: - 文案 / 防抖
 
     private func titleAndBody(for rawEvent: String) -> (title: String, body: String) {
@@ -220,17 +324,29 @@ final class DeviceActivityMonitorExtension: DeviceActivityMonitor {
 
     /// 短视频 → 锁选中的应用；游戏 → 锁选中的类别（.specific）。
     private func lock(rawEvent: String) {
-        guard rawEvent == Self.eventShortVideo || rawEvent == Self.eventGames else { return }
-        guard let selection = loadSelection() else { return }
-        for store in stores {
-            if rawEvent == Self.eventShortVideo {
-                if !selection.applicationTokens.isEmpty {
-                    store.shield.applications = selection.applicationTokens
-                }
-            } else if !selection.categoryTokens.isEmpty {
-                store.shield.applicationCategories = .specific(selection.categoryTokens)
-            }
+        // 手动远程放行后，系统再次回调不能抢回屏蔽；仅在来源真实到额且未被手动解除时上锁。
+        applyShields(now: Date(), allowRelease: false, attempt: true)
+    }
+
+    /// 主 App 在明确控制后调用。网络请求及回执不放进扩展，避免重复 ACK。
+    func requestShieldAction(_ action: String, now: Date = Date()) -> Bool {
+        shieldGate.lock(); defer { shieldGate.unlock() }
+        let d = defaults
+        let today = Self.todayString(now)
+        let raw = action.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        var state = (try? JSONDecoder().decode(GuardEnforcement.self, from: d.data(forKey: GuardSharedKeys.enforcement) ?? Data())) ?? GuardEnforcement(day: today)
+        state.rollDay(today)
+        switch RemoteCommandPolicy.normalize(raw) {
+        case "youtube_block": state.video = .forceBlock
+        case "game_block": state.games = .forceBlock
+        case "unlock": state.video = .release; state.games = .release
+        case nil:
+            if raw != "refresh" { return false }
+        default: break
         }
+        if let data = try? JSONEncoder().encode(state) { d.set(data, forKey: GuardSharedKeys.enforcement) }
+        _ = applyShields(now: now, attempt: true)
+        return true
     }
 
     // MARK: - 通知
@@ -345,6 +461,7 @@ final class DeviceActivityMonitorExtension: DeviceActivityMonitor {
     }
 
     private func updateLedgerOnEvent(rawEvent: String, today: String, now: Date, minutes: Int) {
+        if defaults.bool(forKey: GuardSharedKeys.remoteCompanion) { return } // 专用安卓 Companion 模式的时钟不写 iOS 账本
         var ledger = readLedger()
         let d = defaults
         if (ledger["date"] as? String) != today {
@@ -366,11 +483,21 @@ final class DeviceActivityMonitorExtension: DeviceActivityMonitor {
         finder["thresholdMode"] = d.string(forKey: Keys.ruleMode) ?? Keys.ruleModeMeter
         if finder["lastUpdated"] == nil { finder["lastUpdated"] = now.timeIntervalSince1970 }
         ledger["finder"] = finder
+        var progress = GuardQuotaProgress.decode(d.data(forKey: Keys.quotaProgress))
+        progress.rollDay(today)
         if rawEvent == Self.eventShortVideo {
-            // 原始用量拿不到：到额时已用分钟按额度记录（同一天只升不降）。
+            // 原始用量拿不到：分项账本与共用池分别留“这条到额回调对应的额度”，不虚构精确用量。
             ledger["shortVideoMinutes"] = max(minutes, (ledger["shortVideoMinutes"] as? Int) ?? 0)
+            if progress.shortVideoReachedAtLimit != minutes {
+                progress.shortVideoReachedAtLimit = minutes
+                if let data = try? JSONEncoder().encode(progress) { d.set(data, forKey: Keys.quotaProgress) }
+                postDarwin("GuardQuotaProgressDidChange")
+            }
         } else if rawEvent == Self.eventGames {
             ledger["gamesMinutes"] = max(minutes, (ledger["gamesMinutes"] as? Int) ?? 0)
+            progress.gamesReachedAtLimit = max(progress.gamesReachedAtLimit, minutes)
+            if let data = try? JSONEncoder().encode(progress) { d.set(data, forKey: Keys.quotaProgress) }
+            postDarwin("GuardQuotaProgressDidChange")
         }
         if (ledger["date"] as? String) != today {
             ledger["date"] = today

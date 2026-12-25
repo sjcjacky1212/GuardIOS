@@ -11,6 +11,7 @@ import GuardCore
 extension DeviceActivityName {
     /// 每日日程名。
     static let daily = DeviceActivityName("daily")
+    static let shieldRefresh = DeviceActivityName("guard_shield_refresh")
 }
 
 extension DeviceActivityEvent.Name {
@@ -96,6 +97,8 @@ final class AppModel: ObservableObject, @unchecked Sendable {
     @Published var finderMinutes: Int
     /// 「其他共用」额度（分钟）：短视频 + 视频号 共用池（对应 Android other_shared，默认 35 分钟）。
     @Published var sharedOtherMinutes: Int
+    /// 两个分项各自到额的真实证据 + 单一共用池状态，账本估算不直接相加。
+    @Published var quotaProgress: GuardQuotaProgress
     /// 配额 Stepper 上次提交值，Ended 时比较后决定是否重新注册监控。
     private var committedShortVideoMinutes: Int
     private var committedGamesMinutes: Int
@@ -117,6 +120,25 @@ final class AppModel: ObservableObject, @unchecked Sendable {
     @Published var tunnelBusy: Bool = false
     /// 超额丢包（block）还是只计量（meter）。
     @Published var tunnelRuleBlock: Bool = false
+    /// Pi 中继或安卓 ASK 桥接的可选设置。留空即完全本地，不需要网络。
+    @Published var remoteBaseURL: String = ""
+    @Published var remoteToken: String = ""
+    @Published var companionHost: String = ""
+    @Published var companionPort: String = "8081"
+    @Published var companionPassword: String = ""
+    @Published var remoteBusy: Bool = false
+    @Published var remoteRefreshNeeded: Bool = false
+    @Published var remoteCompanionLastReport: String = ""
+    /// 最近一次收到的原始远程按钮命令的归属：只对 iOS 的 Screen Time 有效，与安卓实际 VPN 是分开的。
+    @Published var remoteCommandStatus: String = ""
+    @Published var remoteRefreshToken = UUID()
+    @Published var companionPaired: Bool
+    @Published var companionRunning: Bool
+    @Published var companionShowVpn: Bool
+    @Published var companionShowScreen: Bool
+    @Published var companionState: GuardCompanionStatus
+    private var remoteLoop: Task<Void, Never>?
+    private var remoteRevision = 0
 
     // MARK: 账本 / 事件
     @Published var todayLedger: DailyLedger = DailyLedger.empty()
@@ -157,6 +179,17 @@ final class AppModel: ObservableObject, @unchecked Sendable {
             self.selectionWarning = nil
         }
 
+        self.remoteBaseURL = store.string(forKey: SharedKeys.remoteBaseURL) ?? ""
+        self.remoteToken = store.string(forKey: SharedKeys.remoteToken) ?? ""
+        self.companionHost = store.string(forKey: SharedKeys.companionHost) ?? ""
+        self.companionPort = store.string(forKey: SharedKeys.companionPort, default: "8081")
+        self.companionPassword = store.string(forKey: SharedKeys.companionPassword) ?? ""
+        self.companionPaired = store.bool(forKey: SharedKeys.companionPaired, default: false)
+        self.companionRunning = false
+        self.companionShowVpn = false
+        self.companionShowScreen = false
+        let rawBridge = store.data(forKey: GuardSharedKeys.companionTelemetry)
+        self.companionState = (rawBridge.flatMap { try? JSONDecoder().decode(GuardCompanionStatus.self, from: $0) }) ?? GuardCompanionStatus()
         // 选择集（App Group "selection"）
         var loadedSelection = FamilyActivitySelection()
         if let data = store.data(forKey: SharedKeys.selection) {
@@ -168,7 +201,15 @@ final class AppModel: ObservableObject, @unchecked Sendable {
         }
         self.selection = loadedSelection
 
-        // 配额（2026-12-22 与 Android 对齐：其他共用 35 分钟 = 短视频 + 视频号；游戏独立 20 分钟；<= 0 表示不限）
+        // 2026-12-25 只在没有历史额度设置的全新安装应用 30/30；旧用户自定义或旧限额保留。
+        let existingKeys = Set(store.defaults.dictionaryRepresentation().keys)
+        if GuardQuotaStore.prepareLegacyDefaults(existingKeys: existingKeys, short: 35, finder: 35) {
+            store.setInt(GuardQuotaDefaults.sharedOtherMinutes, forKey: SharedKeys.quotaOtherMinutes)
+            store.setInt(GuardQuotaDefaults.sharedOtherMinutes, forKey: SharedKeys.quotaShortMinutes)
+            store.setInt(GuardQuotaDefaults.sharedOtherMinutes, forKey: SharedKeys.quotaFinderMinutes)
+            store.setInt(GuardQuotaDefaults.gamesMinutes, forKey: SharedKeys.quotaGamesMinutes)
+            store.setString(GuardQuotaStore.versionValue, forKey: GuardQuotaStore.versionKey)
+        }
         let short = store.int(forKey: SharedKeys.quotaShortMinutes, default: SharedKeys.quotaShortMinutesDefault)
         let games = store.int(forKey: SharedKeys.quotaGamesMinutes, default: SharedKeys.quotaGamesMinutesDefault)
         let finder = store.int(forKey: SharedKeys.quotaFinderMinutes, default: SharedKeys.quotaFinderMinutesDefault)
@@ -189,6 +230,7 @@ final class AppModel: ObservableObject, @unchecked Sendable {
         self.finderMinutes = finderValue
         let sharedValue = hasOther ? store.int(forKey: SharedKeys.quotaOtherMinutes, default: SharedKeys.quotaShortMinutesDefault) : min(shortValue, finderValue)
         self.sharedOtherMinutes = sharedValue
+        self.quotaProgress = GuardQuotaProgress.decode(store.data(forKey: SharedKeys.quotaProgress))
         // 共用池是唯一入口：保证分项 key 与共用池一致。旧版本（没有 quota_other_minutes）也要落盘，
         // 否则 Monitor / Tunnel 读到的仍是旧分项值（例如自定义 short=2/finder=20 时 Tunnel 会用 20 阻挡）。
         if hasOther || sharedValue != shortValue || sharedValue != finderValue {
@@ -287,6 +329,7 @@ final class AppModel: ObservableObject, @unchecked Sendable {
         reloadEvents()
         // 是否补报由 sendCatchUpPushIfNeeded 内部用 tunnel.currentStatus() 同步判断（不依赖可能过期的 @Published tunnelStatus）。
         sendCatchUpPushIfNeeded()
+        onRemoteForeground()
     }
 
     /// 补报发送中标志（主线程读写；在途期间重复进入直接返回）。
@@ -376,6 +419,7 @@ final class AppModel: ObservableObject, @unchecked Sendable {
             let data = try JSONEncoder().encode(selection)
             store.setData(data, forKey: SharedKeys.selection)
             DispatchQueue.main.async { self.selectionWarning = nil }
+            requestShieldRefresh()
             await registerMonitoring()
         } catch {
             DispatchQueue.main.async { self.bannerError = "保存选择集失败：\(error.localizedDescription)" }
@@ -396,25 +440,24 @@ final class AppModel: ObservableObject, @unchecked Sendable {
     func quotaState(for category: QuotaCategory) -> QuotaState {
         switch category {
         case .shortVideo:
-            return QuotaEngine(limitMinutes: shortVideoMinutes).state(usedMinutes: todayLedger.shortVideoMinutes)
+            return QuotaEngine(limitMinutes: shortVideoMinutes).state(usedMinutes: usedMinutes(for: .shortVideo))
         case .games:
-            return QuotaEngine(limitMinutes: gamesMinutes).state(usedMinutes: todayLedger.gamesMinutes)
+            return QuotaEngine(limitMinutes: gamesMinutes).state(usedMinutes: usedMinutes(for: .games))
         case .finder:
-            return QuotaEngine(limitMinutes: finderMinutes).state(usedMinutes: todayLedger.finder.minutes)
+            return QuotaEngine(limitMinutes: finderMinutes).state(usedMinutes: usedMinutes(for: .finder))
         case .sharedOther:
             // Android 2026-12-22：短视频 + 视频号 + 小红书/快手/斗鱼 共用 35 分钟池。
             // iOS 可计量的只有短视频（阈值事件）与视频号（隧道活跃分钟），UI 合并显示。
-            let used = todayLedger.shortVideoMinutes + todayLedger.finder.minutes
-            return QuotaEngine(limitMinutes: sharedOtherMinutes).state(usedMinutes: used)
+            return quotaProgress.pool(limit: sharedOtherMinutes, date: LedgerStore.todayKey(), shortEstimate: todayLedger.shortVideoMinutes, finderMinutes: todayLedger.finder.minutes).state
         }
     }
 
     func usedMinutes(for category: QuotaCategory) -> Int {
         switch category {
-        case .shortVideo: return todayLedger.shortVideoMinutes
-        case .games: return todayLedger.gamesMinutes
+        case .shortVideo: return quotaProgress.shortVideoEstimate(todayLedger)
+        case .games: return quotaProgress.gamesEstimate(todayLedger)
         case .finder: return todayLedger.finder.minutes
-        case .sharedOther: return todayLedger.shortVideoMinutes + todayLedger.finder.minutes
+        case .sharedOther: return quotaProgress.poolUsed(limit: sharedOtherMinutes, date: LedgerStore.todayKey(), shortEstimate: todayLedger.shortVideoMinutes, finderMinutes: todayLedger.finder.minutes)
         }
     }
 
@@ -447,6 +490,22 @@ final class AppModel: ObservableObject, @unchecked Sendable {
         default:
             store.setInt(limitMinutes(for: category), forKey: category.storageKey)
         }
+        if category == .sharedOther { clearReachedLimitsIfRaised(sharedOtherMinutes, category: .sharedOther) }
+        if category == .games { clearReachedLimitsIfRaised(gamesMinutes, category: .games) }
+    }
+
+    /// 主动调高额度达到已经宣布到额的历史额度：让下一次门槛重新生效；更高目标直接保持已到额。
+    /// 调低不改变原到额证据；因为下一次监控可能早与新限额触发。
+    private func clearReachedLimitsIfRaised(_ newLimit: Int, category: QuotaCategory) {
+        let today = LedgerStore.todayKey()
+        if quotaProgress.date != today { quotaProgress = GuardQuotaProgress(day: today) }
+        if category == .sharedOther {
+            if newLimit > quotaProgress.shortVideoReachedAtLimit { quotaProgress.shortVideoReachedAtLimit = 0 }
+            if newLimit > quotaProgress.finderReachedAtLimit { quotaProgress.finderReachedAtLimit = 0 }
+        }
+        if category == .games, newLimit > quotaProgress.gamesReachedAtLimit { quotaProgress.gamesReachedAtLimit = 0 }
+        store.setData(quotaProgress.encoded(), forKey: SharedKeys.quotaProgress)
+        LedgerStore.postNotify(LedgerStore.quotaProgressDidChangeName)
     }
 
     /// Stepper 编辑结束（onEditingChanged 的 Ended）时调用：若该配额有改动，重新注册监控。
@@ -512,12 +571,36 @@ final class AppModel: ObservableObject, @unchecked Sendable {
         ledger.gamesLimitMinutes = g
         ledger.finderLimitMinutes = f
         ledgerStore.save(ledger)
+        LedgerStore.postNotify(LedgerStore.quotaProgressDidChangeName)
         if !snap.1 { return }
         // 短视频/游戏的配额决定阈值事件；视频号配额只影响 Tunnel 读取的限额，不必重新注册监控。
         if category == .shortVideo || category == .games || category == .sharedOther {
             // Stepper 每步都会触发 onChange；防抖后只注册最后一次（step=1 时从 40 拖到 2 会触发约 38 次）。
             scheduleMonitoringRefresh()
         }
+    }
+
+    /// 只拉一段系统管理的到期计划，让 Monitor 接下来在自身代码执行一次状态应用；不把握手流程假定在某个时刻。
+    private func requestShieldRefresh() {
+        // 以 AuthorizationCenter 权威状态为准（@Published authorizationStatus 可能还是旧值，例如刚授权那一刻）；
+        // 没有 approved 就不申请，避免抢掉/干扰每日 daily 的注册。
+        guard AuthorizationCenter.shared.authorizationStatus == .approved else { return }
+        armShieldRefreshIfPossible()
+    }
+
+    /// 给已授权 iOS 一个合法的 15 分钟窗口，在窗口起点触发 Monitor；不把状态改成网络已阻断。
+    private func armShieldRefreshIfPossible() {
+        let center = DeviceActivityCenter()
+        center.stopMonitoring([.shieldRefresh])
+        let now = Date()
+        let cal = Calendar(identifier: .gregorian)
+        let start = cal.dateComponents([.hour, .minute, .second], from: now)
+        let end = cal.dateComponents([.hour, .minute, .second], from: now.addingTimeInterval(900))
+        let keep = Data((Date().timeIntervalSince1970).description.utf8)
+        store.setData(keep, forKey: "guard_refresh_request")
+        let schedule = DeviceActivitySchedule(intervalStart: start, intervalEnd: end, repeats: false, warningTime: nil)
+        do { try center.startMonitoring(.shieldRefresh, during: schedule, events: [:]) }
+        catch { remoteCommandStatus = "屏幕时间刷新未获系统接受：\(error.localizedDescription)" }
     }
 
     /// 防抖：500ms 内的多次配额变化只触发一次 registerMonitoring（最后一次生效）。
@@ -615,7 +698,8 @@ final class AppModel: ObservableObject, @unchecked Sendable {
         do {
             // 无参 stopMonitoring() 会停掉本 App 全部活动；当前只有 `daily`（若新增其它活动需改为 stopMonitoring([.daily])）。
             center.stopMonitoring()
-            try center.startMonitoring(.daily, during: schedule, events: events)
+        try center.startMonitoring(.daily, during: schedule, events: events)
+        requestShieldRefresh()
             DispatchQueue.main.async {
                 self.monitoringRegistered = true
                 self.monitoringError = nil
@@ -764,6 +848,182 @@ final class AppModel: ObservableObject, @unchecked Sendable {
             DispatchQueue.main.async { self.refreshTunnelStatus() }
         }
     }
+
+    // MARK: - 2026-12-25 Android 独立管控交接（iOS 的远程只控制 Screen Time，不遮蔽成按 App 断网）
+    func saveRemoteSettings() {
+        let b = remoteBaseURL.trimmingCharacters(in: .whitespacesAndNewlines)
+        let token = remoteToken.trimmingCharacters(in: .whitespacesAndNewlines)
+        let host = companionHost.trimmingCharacters(in: .whitespacesAndNewlines)
+        let port = companionPort.trimmingCharacters(in: .whitespacesAndNewlines)
+        remoteRevision += 1; remoteRefreshToken = UUID()
+        if !b.isEmpty || !token.isEmpty {
+            guard RemoteServerConfig(base: b, token: token) != nil else {
+                remoteCommandStatus = "保存失败：需要完整服务地址和配对令牌；仅填地址时同时填入已配对令牌。两个可留空关闭。"
+                return
+            }
+        }
+        store.setString(b, forKey: SharedKeys.remoteBaseURL); store.setString(token, forKey: SharedKeys.remoteToken)
+        remoteBaseURL = b; remoteToken = token; remoteRefreshNeeded = false
+        if companionPaired && (Int(port) ?? 0) < 1024 || companionPaired && (Int(port) ?? 0) > 65535 {
+            remoteCommandStatus = "手机端口需为 1024–65535 的配对值，未启用手机执行。"; return
+        }
+        store.setString(host, forKey: SharedKeys.companionHost); store.setString(port, forKey: SharedKeys.companionPort)
+        if !companionPaired {
+            store.setString(nil, forKey: SharedKeys.companionPassword)
+            companionPassword = ""; store.setBool(false, forKey: SharedKeys.companionPaired)
+        }
+        remoteCommandStatus = b.isEmpty && !companionPaired ? "仅本机运行，已停止远程控制。" : "已保存；仅在下一次手动“刷新远程状态”或此开关开启时联网。"
+    }
+
+    /// 原始按钮控制 iOS 的 Screen Time（非 VPN）。在主线程写入并落盘；回执在隔离进程核对实际状态之后才发送。
+    @MainActor private func applyRemoteShieldAndPersist(_ cmd: String) async -> Bool {
+        let status = authorizationStatus
+        if status != .approved { return false }
+        let now = Date(); let today = LedgerStore.todayKey(now)
+        if self.quotaProgress.date != today { self.quotaProgress = GuardQuotaProgress(day: today) }
+        switch cmd {
+        case "youtube_block": self.quotaProgress.shortVideoReachedAtLimit = 0; self.quotaProgress.finderReachedAtLimit = 0
+        case "game_block": self.quotaProgress.gamesReachedAtLimit = 0
+        case "unlock":
+            self.quotaProgress.shortVideoReachedAtLimit = 0; self.quotaProgress.finderReachedAtLimit = 0; self.quotaProgress.gamesReachedAtLimit = 0
+        default: return false
+        }
+        store.setData(quotaProgress.encoded(), forKey: SharedKeys.quotaProgress)
+        let signal = GuardEnforcement(day: today)
+        store.setData(try? JSONEncoder().encode(signal), forKey: GuardSharedKeys.enforcement)
+        store.setString(cmd, forKey: GuardSharedKeys.companionCommand)
+        if cmd == "unlock" { ledgerStore.save(ledgerStore.loadTodayLedger()) }
+        LedgerStore.postNotify(LedgerStore.quotaProgressDidChangeName)
+        let center = DeviceActivityCenter()
+        guard iOSHasConfiguredSelection() else { remoteCommandStatus = "未生效：请先在管控页选择应用和游戏范围"; return false }
+        // 发信号后重新注册以拉起系统监进程执行实际 Shield。在已授权但拿不到系统事件/选择集时不能 ACK 成功。
+        await registerMonitoring()
+        return await awaitRemoteConfirmation(cmd)
+    }
+    private func awaitRemoteConfirmation(_ cmd: String) async -> Bool {
+        for _ in 0..<15 {
+            try? await Task.sleep(nanoseconds: 200_000_000)
+            let want = cmd == "unlock" ? Set<GuardBlock>() : (cmd == "youtube_block" ? Set([GuardBlock.video]) : Set([GuardBlock.games]))
+            let got = Set((store.defaults.stringArray(forKey: GuardSharedKeys.appliedShields) ?? []).compactMap { GuardBlock(rawValue: $0) })
+            if cmd == "unlock" || got == want { return true }
+        }
+        return false
+    }
+    private func iOSHasConfiguredSelection() -> Bool { !selection.applicationTokens.isEmpty || !selection.categoryTokens.isEmpty }
+    func requestRemoteAction(_ raw: String) async {
+        guard !remoteBusy, let action = RemoteCommandPolicy.normalize(raw) else { return }
+        guard !companionPaired else { remoteCommandStatus = "安卓 VPN 控件走受控安卓；iOS 仅控制自己的屏幕时间。"; return }
+        remoteBusy = true; defer { remoteBusy = false }
+        let ok = await applyRemoteShieldAndPersist(action)
+        if !ok { remoteCommandStatus = "操作尚未得到系统确认。请在管控页确认授权/选择集并重新注册。"; return }
+        switch action {
+        case "youtube_block": remoteCommandStatus = "iOS 屏幕时间已屏蔽视频与应用；视频号 DNS 未切换网络"
+        case "game_block": remoteCommandStatus = "iOS 屏幕时间已屏蔽游戏；不是按 App 断网"
+        default: remoteCommandStatus = "iOS 屏幕时间已放行；到次日 0 点恢复自动判定"
+        }
+    }
+    func setRemoteLoop(_ enable: Bool) {
+        remoteRevision += 1; remoteRefreshToken = UUID(); remoteRefreshNeeded = enable
+        if enable { startRemoteLoopIfConfigured() }
+    }
+    func onRemoteForeground() {
+        if let pending = store.string(forKey: GuardSharedKeys.remoteRequestPending) {
+            store.setString(nil, forKey: GuardSharedKeys.remoteRequestPending)
+            Task { await requestRemoteAction(pending) }
+        }
+        if companionPaired { if remoteRefreshNeeded { Task { await refreshCompanionOnce() } } }
+        else if remoteRefreshNeeded || remoteRefreshPending { refreshRemoteOnce() }
+    }
+    private func startRemoteLoopIfConfigured() {
+        guard !remoteBusy, !companionPaired else { return }
+        guard RemoteServerConfig(base: remoteBaseURL, token: remoteToken) != nil else { remoteCommandStatus = "未配置 Pi：本地规则不受影响。"; return }
+        remoteRefreshNeeded = true
+        if remoteLoop == nil { refreshRemoteOnce() }
+    }
+    private var remoteRefreshPending = false
+    /// iPhone/Pi 只作受控安卓的真实状态中继。无握手、无数据、断网或安卓未执行都如实显示；本机额度不受其影响。
+    func refreshCompanionOnce() async {
+        guard companionPaired, !remoteBusy, !companionRunning, companionPassword.count >= 16 else { remoteCompanionLastReport = "请先在受控安卓配对并填写本机配对资料。"; return }
+        guard let cfg = RemoteServerConfig(base: remoteBaseURL, token: remoteToken) else { remoteCommandStatus = "未配置 Pi；如使用安卓断网，可直接从安卓或 Pi 操作。"; return }
+        guard let dh = URL(string: "http://" + companionHost + ":" + companionPort + "/v1/hello"), companionHost.utf8.allSatisfy({ ($0 >= 0x30 && $0 <= 0x39) || $0 == 0x2E }) || companionHost == "localhost" else { remoteCommandStatus = "需填写受控安卓机器地址及已配对端口"; return }
+        companionRunning = true; defer { companionRunning = false }
+        do {
+            let (offer, _) = try await GuardRemoteTransport.sendCompanion(PushRequest(url: dh, method: "GET"), host: companionHost + ":" + companionPort, password: companionPassword)
+            guard let h = GuardCompanionBridge.companionOffers(offer) else { remoteCommandStatus = "安卓桥接未同意配对，iPhone 无权限操作"; return }
+            let ios = RemoteServerConfig(base: cfg.baseURL.absoluteString, token: cfg.token + "_ios")!
+            let pm = URL(string: dh.absoluteString + "/" + h.pickupsPath)
+            let am = URL(string: dh.absoluteString + "/" + h.ackPath)
+            guard let pm, let am, pm.host == dh.host, am.host == dh.host, pm.scheme == dh.scheme, am.scheme == dh.scheme else { remoteCommandStatus = "配对服务路径无效，未请求"; return }
+            let (inbox, _) = try await GuardRemoteTransport.sendCompanion(PushRequest(url: pm, method: "GET"), host: companionHost + ":" + companionPort, password: h.password)
+            guard let live = try? JSONDecoder().decode(GuardCompanionResponse.self, from: inbox) else { remoteCommandStatus = "安卓状态无法解析，保留未确认"; return }
+            companionState = live.state; companionState.connectedToPi = false
+            store.setData(try? JSONEncoder().encode(companionState), forKey: GuardSharedKeys.companionTelemetry)
+            if let t = live.telemetry, t.seenDay == LedgerStore.todayKey() {
+                if let usage = GuardCompanionBridge().pull(ios, telemetry: t) { _ = try? await GuardRemoteTransport.send(usage) }
+                remoteCompanionLastReport = "已连接安卓桥接：只显示安卓自报数据，iPhone 不改写其 VPN/不控制安卓设置"
+            } else { remoteCompanionLastReport = "已连接安卓桥接，暂无安卓计费数据；不伪造 0 用量" }
+            if live.ackRequired, let command = live.ackCommand, let ack = GuardCompanionBridge().ack(ios, command: command) {
+                var a = URLComponents(url: am, resolvingAgainstBaseURL: false); a?.queryItems = [URLQueryItem(name: "cmd", value: command)]
+                if let url = a?.url { _ = try? await GuardRemoteTransport.sendCompanion(PushRequest(url: url, method: "POST", headers: ack.headers, body: ack.body), host: companionHost + ":" + companionPort, password: h.password) }
+            }
+        } catch { remoteCompanionLastReport = "安卓桥接不可达；iOS 本机到额与屏蔽照常，安卓现有状态未改。" }
+    }
+    func refreshRemoteOnce() {
+        if remoteRefreshPending || remoteBusy { remoteRefreshPending = true; return }
+        guard let cfg = RemoteServerConfig(base: remoteBaseURL, token: remoteToken) else {
+            remoteRefreshNeeded = false
+            remoteCommandStatus = !remoteBaseURL.isEmpty || !remoteToken.isEmpty ? "远程地址或令牌不完整，未联网。" : "未配置远程服务，继续本机执行。"; return
+        }
+        remoteRefreshPending = false; remoteRefreshNeeded = false
+        let cap = remoteRevision
+        var snapshot = storedLease()
+        if snapshot.status == .blocked { remoteCommandStatus = "多次发送失败，为避免覆盖 Pi 新待办已暂停；请清除失败标记再试。"; return }
+        remoteLoop = Task { @MainActor in
+            remoteBusy = true; defer { remoteBusy = false }
+            defer { if remoteRefreshPending && !remoteBusy { remoteRefreshPending = false; refreshRemoteOnce() } }
+            do {
+                guard let req = cfg.pullRequest() else { return }
+                let (data, _) = try await GuardRemoteTransport.send(req)
+                guard cap == remoteRevision, !Task.isCancelled else { return }
+                guard let reply = RemoteCommandPolicy.decodePull(data) else {
+                    remoteCommandStatus = "Pi 返回无法识别，未应用也不清空其待办。"; return
+                }
+                if let cmd = RemoteCommandPolicy.normalize(reply.cmd), snapshot.receive(cmd: cmd, ts: reply.ts) {
+                    if await applyRemoteShieldAndPersist(cmd) {
+                        snapshot.markProcessed()
+                        store.setString(reply.cmd, forKey: "guard_remote_pending_raw")
+                        remoteCommandStatus = cmd == "unlock" ? "远程已放行 iOS 屏幕时间" : "远程已屏蔽 iOS 屏幕时间（不是 VPN 断网）"
+                    } else { remoteCommandStatus = "命令尚未应用到 iOS，也未发送确认。" }
+                }
+                if snapshot.ackRequired, let cmd = snapshot.pending, let ack = cfg.ackRequest(command: cmd) {
+                    do {
+                        _ = try await GuardRemoteTransport.send(ack)
+                        // 另一个中继若先核销，不把 Pi 的新待办误标为 blocked。
+                        var after = storedLease()
+                        if after.pending == cmd && after.ts == snapshot.ts { after.acked(); saveLease(after) }
+                        snapshot.acked()
+                    } catch { snapshot.failed(); remoteCommandStatus = "已应用但回执未送达，稍后重试。" }
+                }
+                saveLease(snapshot)
+            } catch {
+                remoteCommandStatus = "未连上 Pi。到额本地规则照常，不会靠连 Pi 才能生效。"
+            }
+        }
+    }
+    private func storedLease() -> CommandLease {
+        if let data = store.data(forKey: GuardSharedKeys.remoteState), let v = try? JSONDecoder().decode(CommandLease.self, from: data) { return v }
+        return CommandLease()
+    }
+    private func saveLease(_ v: CommandLease) { store.setData(try? JSONEncoder().encode(v), forKey: GuardSharedKeys.remoteState) }
+    func clearRemoteRetry() {
+        var lease = storedLease()
+        if lease.status == .blocked, let c = lease.pending, let raw = store.string(forKey: "guard_remote_pending_raw") {
+            lease.clearFailed(pendingRaw: raw, ts: lease.ts); saveLease(lease)
+        }
+        remoteCommandStatus = "已清除失败标记，其他待办不会丢失。"
+    }
+
+    // END-APP-REMOTE
 
     // MARK: - 文案
 

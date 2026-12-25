@@ -148,3 +148,5 @@ xcrun devicectl list devices
 - Mac 本地 ~/GuardIOS 已 `git fetch` 并 `git checkout origin/main --` 相关文件（以 origin/main 为准）；Mac-only 文件（APPLE_DEVELOPER_SETUP.md / AUDIT / MAC_CHANGES / MAC_PREP_REPORT 等）保留。
 - 同步后本机验证：xcodegen generate、无签名编译 BUILD SUCCEEDED、`swift test` 55 tests 0 failures、`scripts/mac/verify_all.sh` 全绿；模拟器（iPhone 16 / iOS 18.6）端到端：管控页两行 Stepper「其他共用（短视频 + 视频号）35 分钟 + 游戏 20 分钟」、报表页「其他共用（短视频+视频号）」合计 + 其中短视频 / 其中视频号 明细；共用池 Stepper 改一次 → App Group 三把 key（quota_other_minutes / quota_short_minutes / quota_finder_minutes）同时写（实测 19→21→36 三把同步；游戏 Stepper 只写 quota_games_minutes）。详见 `docs/MAC_CHANGES_2026-12-21.md`「2026-12-23 同步 Android 版 f436ac8/831f43e」一节。
 - Apple 账号（2026-12-23 18:30 复查）：Xcode 侧仍为 Personal Team `WP6MJBR6RP`（isFreeProvisioningTeam=1）；Safari 读取 developer.apple.com 时 AppleEvent 超时（Safari 未响应），未能重新读取页面文本；16:45 时页面仍为「杰聪 孙 (待处理) / 立即完成购买」。账号未激活，**未重试 free team 签名**。
+
+- 2026-12-25 复查：Xcode 侧仍为 Personal Team `WP6MJBR6RP`（isFreeProvisioningTeam=1），账号未激活/未付款；Safari 查 developer.apple.com 时 AppleEvent 超时（Mac 锁屏，无法重读页面）；iPhone 12 Pro 已连接但 devicectl 报 unavailable（锁屏）。未重试 free team 签名。本轮 Mac 工作以模拟器/Xcode 无签名构建为主。

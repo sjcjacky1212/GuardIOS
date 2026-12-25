@@ -1,4 +1,5 @@
 import Foundation
+import GuardCore
 
 /// App Group 与各扩展（Monitor / Tunnel / Shield）共享的键名与值常量。
 /// 所有扩展必须使用同一组字面量字符串，任何重命名都要同步修改。
@@ -14,12 +15,12 @@ enum SharedKeys {
     static let quotaShortMinutes = "quota_short_minutes"
     static let quotaGamesMinutes = "quota_games_minutes"
     static let quotaFinderMinutes = "quota_finder_minutes"
-    /// 与 Android 版 2026-12-22 对齐：短视频 + 视频号共用 35 分钟池（Android 侧为 other_shared，
-    /// 覆盖短视频/视频号/小红书/快手/斗鱼；iOS 侧短视=短视频应用合计、finder=视频号隧道）。
+    /// 与 Android 版 2026-12-25 对齐：短视频 + 视频号共用 30 分钟池（Android 覆盖短视频/视频号/小红书/快手/斗鱼）；
+    /// iOS 只覆盖能计量的短视频应用合计、finder=视频号隧道。默认值来自 GuardCore。
     static let quotaOtherMinutes = "quota_other_minutes"
-    static let quotaShortMinutesDefault = 35
-    static let quotaGamesMinutesDefault = 20
-    static let quotaFinderMinutesDefault = 35
+    static let quotaShortMinutesDefault = GuardQuotaDefaults.sharedOtherMinutes
+    static let quotaGamesMinutesDefault = GuardQuotaDefaults.gamesMinutes
+    static let quotaFinderMinutesDefault = GuardQuotaDefaults.sharedOtherMinutes
 
     // MARK: 推送配置（与 GuardCore.PushConfig 字段一一对应）
     static let barkKey = "bark_key"
@@ -47,6 +48,17 @@ enum SharedKeys {
     static let pendingPushes = "pending_pushes"
     /// Monitor 阈值日志（JSON 数组 {event, at, date}，最多 200 条）。
     static let thresholdEvents = "threshold_events"
+    /// 各来源到额与处理到额的额度（例如 sharedOtherState 是对象，分来源标 maxReachedLimit）。
+    static let quotaProgress = "guard_quota_progress"
+    /// 可选：只配 Pi 控制地址；独立运行不设也不联网。
+    static let remoteBaseURL = "remote_url"
+    static let remoteToken = "remote_token"
+    /// 安卓自管远程控件（不是 iOS 联网）：同一 Wi-Fi 下把命令用 Broadcast 发给已装 GuardApp 的授权手机。
+    static let companionHost = "companion_host"
+    static let companionPort = "companion_port"
+    static let companionPassword = "companion_secret"
+    static let companionPaired = "companion_mode"
+    static let companionToken = "remote_token_ios"
     /// Monitor intervalDidStart 时间（Date）。
     static let lastIntervalStart = "last_interval_start"
     /// Monitor intervalDidEnd 时间（Date）。

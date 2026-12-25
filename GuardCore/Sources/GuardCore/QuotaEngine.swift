@@ -1,9 +1,26 @@
 import Foundation
 
 /// 配额类别（与 Android 版 Categories.kt / QuotaEngine 对齐）。
-/// - Android 2026-12-22 起：除游戏（20 分钟）外，短视频/视频号/小红书/快手/斗鱼共用 `sharedOther` 35 分钟。
-/// - iOS 因无法逐 App 计量，保留 `shortVideo`（短视频应用合计）与 `finder`（视频号隧道）两本设备侧账本；
-///   两者在 UI 上合并为「其他共用」35 分钟池展示；`games` 独立 20 分钟。
+/// - Android 2026-12-25 起：短视频/视频号/小红书/快手/斗鱼共用 `sharedOther` 30 分钟，游戏独立 30 分钟。
+/// - iOS 因无法逐 App 精确计量，保留 `shortVideo` 与 `finder` 账本；二者只记各自的分项，到额由一个总池判定，绝不能把分项直接相加（到额时是估算值）。
+
+/// 设备端共享配额的默认值（分钟）。SwiftPM、主 App、Monitor、Tunnel 使用同一来源；0 = 不限。
+public enum GuardQuotaDefaults {
+    public static let sharedOtherMinutes = 30
+    public static let gamesMinutes = 30
+}
+
+/// 生成默认账本；只在没有历史运行数据时由主 App 写入。旧用户的自定义额度不迁移。
+public enum GuardQuotaStore {
+    public static let versionKey = "guard_quota_schema"
+    public static let versionValue = "2026-12-25"
+    /// 首次安装（四把额度键都没有、只是本地默认或读取默认）：才启用 30/30。
+    public static func prepareLegacyDefaults(existingKeys: Set<String>, short: Int, finder: Int) -> Bool {
+        guard !existingKeys.contains(versionKey) else { return false }
+        let hasQuota = !existingKeys.isDisjoint(with: ["quota_other_minutes", "quota_short_minutes", "quota_games_minutes", "quota_finder_minutes"])
+        return !hasQuota && (short == 35 || short == 40) && finder == 35
+    }
+}
 public enum QuotaCategory: String, Codable, CaseIterable, Sendable {
     case shortVideo = "short_video"
     case games
